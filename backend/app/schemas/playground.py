@@ -6,8 +6,8 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 BaseModelType = Literal["word2vec", "fasttext", "glove"]
-PlaygroundModelType = Literal["word2vec", "fasttext", "glove", "ensemble"]
-EnsembleAggregation = Literal["score_fusion", "rank_fusion", "concatenation"]
+PlaygroundModelType = Literal["word2vec", "fasttext", "glove", "multiview"]
+MultiViewAggregation = Literal["score_fusion", "rank_fusion", "concatenation"]
 
 
 class PreprocessingTrace(BaseModel):
@@ -40,7 +40,7 @@ class PlaygroundSimulateRequest(BaseModel):
 
     query: str = Field(..., min_length=1, max_length=200)
     model: PlaygroundModelType = "word2vec"
-    aggregation_method: EnsembleAggregation = "score_fusion"
+    aggregation_method: MultiViewAggregation = "score_fusion"
     token_weights: dict[str, float] = Field(default_factory=dict)
     model_weights: dict[str, float] = Field(default_factory=dict)
     voting_bonus: float = Field(default=0.05, ge=0.0, le=0.3)
@@ -103,7 +103,7 @@ class PlaygroundResultItem(BaseModel):
 class PlaygroundSimulateResponse(BaseModel):
     query: str
     model: PlaygroundModelType
-    aggregation_method: EnsembleAggregation | None = None
+    aggregation_method: MultiViewAggregation | None = None
     duration_ms: float
     preprocessing: PreprocessingTrace
     matched_tokens: list[str]
@@ -223,4 +223,111 @@ class VectorDetailResponse(BaseModel):
     cosine_similarity: float | None = None
     element_wise_product: list[float] | None = None
     top_contributions: list[TopDimContribution] = Field(default_factory=list)
+
+
+class ModelInspectRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    word: str = Field(..., min_length=1, max_length=60)
+    model_left: PlaygroundModelType = "word2vec"
+    model_right: PlaygroundModelType = "fasttext"
+    top_k: int = Field(default=10, ge=5, le=25)
+    top_verses: int = Field(default=5, ge=0, le=10)
+
+    @field_validator("word")
+    @classmethod
+    def strip_word(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Kata tidak boleh kosong.")
+        return cleaned
+
+
+class ViewSegment(BaseModel):
+    model_id: str
+    label: str
+    start_dim: int
+    end_dim: int
+    dimension: int
+    found: bool
+
+
+class VectorStats(BaseModel):
+    dimension: int
+    l2_norm: float
+    min_val: float
+    max_val: float
+    mean_val: float
+    std_val: float
+    positive_count: int
+    negative_count: int
+    near_zero_count: int
+
+
+class InspectorSimilarWord(BaseModel):
+    word: str
+    similarity: float
+    source_models: list[str] = Field(default_factory=list)
+
+
+class InspectorVerseHit(BaseModel):
+    id: int
+    ref: str
+    surah_number: int
+    surah_name_latin: str
+    verse_number: int
+    translation_id: str
+    similarity: float
+
+
+class ModelInspectSide(BaseModel):
+    model_id: PlaygroundModelType
+    model_name: str
+    source: str
+    vocab_size: int
+    ready: bool
+    found: bool
+    match_type: Literal["exact", "subword", "phrase", "multiview", "oov"]
+    oov_reason: str | None = None
+    matched_tokens: list[str] = Field(default_factory=list)
+    oov_tokens: list[str] = Field(default_factory=list)
+    active_views: list[str] = Field(default_factory=list)
+    oov_views: list[str] = Field(default_factory=list)
+    view_segments: list[ViewSegment] = Field(default_factory=list)
+    vector: VectorSummary | None = None
+    stats: VectorStats | None = None
+    similar_words: list[InspectorSimilarWord] = Field(default_factory=list)
+    top_verses: list[InspectorVerseHit] = Field(default_factory=list)
+
+
+class SharedNeighborItem(BaseModel):
+    word: str
+    similarity_left: float
+    similarity_right: float
+    rank_left: int
+    rank_right: int
+    score_diff: float
+
+
+class ModelComparisonSummary(BaseModel):
+    shared_similar_words: list[SharedNeighborItem]
+    left_only_words: list[str]
+    right_only_words: list[str]
+    neighbor_jaccard: float
+    neighbor_overlap_count: int
+    neighbor_union_count: int
+    shared_verse_refs: list[str]
+    verse_jaccard: float
+    same_dimension: bool
+    dimension_left: int
+    dimension_right: int
+
+
+class ModelInspectResponse(BaseModel):
+    word: str
+    normalized_tokens: list[str]
+    duration_ms: float
+    left: ModelInspectSide
+    right: ModelInspectSide
+    comparison: ModelComparisonSummary
 

@@ -199,8 +199,8 @@ export function CustomRulesModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="Aturan Baseline Terverifikasi (V4)"
-      description="Digunakan secara transparan oleh Evaluasi V4 & V5 ketika kombinasi (topik, threshold W2V/FT/GV) cocok."
+      title="Aturan Baseline Terverifikasi (V3)"
+      description="Digunakan secara transparan oleh Evaluasi V3 & V4 ketika kombinasi (topik, threshold W2V/FT/GV) cocok."
       maxWidthClass="max-w-4xl"
     >
       <div className="space-y-4">

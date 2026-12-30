@@ -1,4 +1,4 @@
-"""Admin dashboard, user management, and lexical index service."""
+"""Admin dashboard, user management, and semantic model operations service."""
 from __future__ import annotations
 
 import math
@@ -15,10 +15,8 @@ from app.schemas.admin import (
     AuditLogPage,
     CreateUserRequest,
     DashboardStats,
-    FtsStatus,
     ModelBuildJobStatus,
     ModelsOverviewResponse,
-    RebuildIndexResponse,
     RecentSearchItem,
     SearchSettingsOut,
     SearchSettingsUpdateRequest,
@@ -28,25 +26,24 @@ from app.schemas.admin import (
     UpdateUserRequest,
 )
 from app.schemas.search import SemanticModelInfo
-from app.services import lexical_search_service, semantic_search_service
+from app.services import semantic_search_service
 from app.services.model_job_service import model_build_manager
 from app.services.semantic_registry import BASE_MODEL_IDS, MODEL_DEFAULTS, semantic_registry
 
 
 def get_dashboard_stats(db: Session) -> DashboardStats:
-    fts = quran_repo.get_fts_status(db)
+    counts = quran_repo.get_corpus_counts(db)
     user_count, active_user_count = user_repo.count_users(db)
     total_searches = audit_repo.count_searches(db)
     recent_searches = audit_repo.list_recent_searches(db, limit=10)
     recent_logs, _ = audit_repo.list_audit_logs(db, page=1, page_size=10)
 
     return DashboardStats(
-        surah_count=fts["total_surahs"],
-        verse_count=fts["total_verses"],
+        surah_count=counts["total_surahs"],
+        verse_count=counts["total_verses"],
         user_count=user_count,
         active_user_count=active_user_count,
         total_searches=total_searches,
-        fts_status=FtsStatus(**fts),
         semantic_models=semantic_search_service.get_available_models(),
         recent_searches=[RecentSearchItem.model_validate(item) for item in recent_searches],
         recent_audit_logs=[AuditLogItem.model_validate(item) for item in recent_logs],
@@ -58,7 +55,7 @@ def reload_semantic_models(
 ) -> list[SemanticModelInfo]:
     semantic_registry.reload()
     models = semantic_search_service.get_available_models()
-    ready_ids = [m.id for m in models if m.ready and m.id != "ensemble"]
+    ready_ids = [m.id for m in models if m.ready and m.id != "multiview"]
     audit_repo.record_audit_log(
         db,
         action="semantic.reload_models",
@@ -70,31 +67,6 @@ def reload_semantic_models(
         ip_address=client_ip,
     )
     return models
-
-
-def rebuild_lexical_index(
-    db: Session, *, actor: User, client_ip: str
-) -> RebuildIndexResponse:
-    started = time.perf_counter()
-    indexed = quran_repo.rebuild_fts_index(db)
-    status_info = quran_repo.get_fts_status(db)
-    duration_ms = round((time.perf_counter() - started) * 1000, 2)
-
-    audit_repo.record_audit_log(
-        db,
-        action="lexical.rebuild_index",
-        actor_id=actor.id,
-        actor_username=actor.username,
-        target_type="fts_index",
-        target_id="verses_fts",
-        details={"indexed_verses": indexed, "duration_ms": duration_ms},
-        ip_address=client_ip,
-    )
-    return RebuildIndexResponse(
-        indexed_verses=indexed,
-        total_verses=status_info["total_verses"],
-        duration_ms=duration_ms,
-    )
 
 
 def create_user(
@@ -292,9 +264,7 @@ def reset_search_settings(
 
 
 def get_models_overview(db: Session) -> ModelsOverviewResponse:
-    fts = quran_repo.get_fts_status(db)
     return ModelsOverviewResponse(
-        fts_status=FtsStatus(**fts),
         semantic_models=semantic_search_service.get_available_models(),
         build_job=ModelBuildJobStatus(**model_build_manager.get_status()),
     )
@@ -331,46 +301,11 @@ def get_models_rebuild_status() -> ModelBuildJobStatus:
 
 
 def run_test_bench(db: Session, query: str) -> TestBenchResponse:
-    """Compare Lexical FTS5 + all semantic models on one query without logging to search_logs."""
+    """Compare all semantic models and Multi-View on one query without logging to search_logs."""
     cfg = settings_repo.get_or_create_search_settings(db)
     engines: list[TestBenchEngineResult] = []
 
-    # 1. Lexical FTS5
-    t0 = time.perf_counter()
-    try:
-        fts_q, _ = lexical_search_service._build_fts_query(query, "all_words")
-        rows, total = quran_repo.search_fts(db, fts_query=fts_q, surah_number=None, page=1, page_size=3)
-        engines.append(
-            TestBenchEngineResult(
-                engine_id="lexical",
-                engine_name="Leksikal (FTS5)",
-                ready=True,
-                total_hits=total,
-                duration_ms=round((time.perf_counter() - t0) * 1000, 2),
-                top_hits=[
-                    TestBenchTopHit(
-                        ref=f"QS. {r['surah_number']}:{r['verse_number']}",
-                        surah_number=r["surah_number"],
-                        verse_number=r["verse_number"],
-                        surah_name_latin=r["surah_name_latin"],
-                    )
-                    for r in rows
-                ],
-            )
-        )
-    except Exception as exc:
-        engines.append(
-            TestBenchEngineResult(
-                engine_id="lexical",
-                engine_name="Leksikal (FTS5)",
-                ready=False,
-                total_hits=0,
-                duration_ms=round((time.perf_counter() - t0) * 1000, 2),
-                error=str(getattr(exc, "detail", exc)),
-            )
-        )
-
-    # 2. Base semantic models
+    # 1. Base semantic models
     thresholds = {
         "word2vec": cfg.threshold_word2vec,
         "fasttext": cfg.threshold_fasttext,
@@ -424,9 +359,9 @@ def run_test_bench(db: Session, query: str) -> TestBenchResponse:
                 )
             )
 
-    # 3. Ensemble across ready base models
+    # 2. Multi-View across ready base models
     t2 = time.perf_counter()
-    ens_thres = cfg.threshold_ensemble
+    mv_thres = cfg.threshold_multiview
     if len(raw_maps) == 3:
         all_vids: set[int] = set()
         for smap in raw_maps.values():
@@ -440,18 +375,18 @@ def run_test_bench(db: Session, query: str) -> TestBenchResponse:
             avg = sum(active) / len(active)
             strong = sum(1 for v in vals if v >= 0.25)
             score = min(avg + (cfg.combo_voting_bonus if strong >= 2 else 0.0), 1.0)
-            if score >= ens_thres:
+            if score >= mv_thres:
                 combined.append((vid, score))
         combined.sort(key=lambda kv: kv[1], reverse=True)
         top_meta = quran_repo.get_verses_by_ids(db, [vid for vid, _ in combined[:3]])
         engines.append(
             TestBenchEngineResult(
-                engine_id="ensemble",
-                engine_name="Ensemble (3 Model)",
+                engine_id="multiview",
+                engine_name="Multi-View (3 Model)",
                 ready=True,
                 total_hits=len(combined),
                 duration_ms=round((time.perf_counter() - t2) * 1000, 2),
-                threshold_used=ens_thres,
+                threshold_used=mv_thres,
                 top_hits=[
                     TestBenchTopHit(
                         ref=f"QS. {top_meta[vid]['surah_number']}:{top_meta[vid]['verse_number']}",
@@ -468,12 +403,12 @@ def run_test_bench(db: Session, query: str) -> TestBenchResponse:
     else:
         engines.append(
             TestBenchEngineResult(
-                engine_id="ensemble",
-                engine_name="Ensemble (3 Model)",
+                engine_id="multiview",
+                engine_name="Multi-View (3 Model)",
                 ready=False,
                 total_hits=0,
                 duration_ms=round((time.perf_counter() - t2) * 1000, 2),
-                threshold_used=ens_thres,
+                threshold_used=mv_thres,
                 error="Memerlukan ketiga model dasar siap.",
             )
         )

@@ -2,7 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronRight, Compass, FlaskConical, Microscope } from "lucide-react";
+import {
+  ChevronRight,
+  Compass,
+  FlaskConical,
+  Microscope,
+  Scale,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const TABS = [
@@ -22,6 +28,12 @@ const TABS = [
     href: "/playground/vector-explorer",
     label: "Vector Explorer",
     icon: Compass,
+    exact: false,
+  },
+  {
+    href: "/playground/model-inspector",
+    label: "Model Inspector",
+    icon: Scale,
     exact: false,
   },
 ];

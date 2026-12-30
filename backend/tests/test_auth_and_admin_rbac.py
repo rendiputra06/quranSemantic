@@ -43,7 +43,7 @@ def test_admin_login_cookies_csrf_and_crud(client: TestClient) -> None:
     dash = dash_res.json()["data"]
     assert dash["surah_count"] == 2
     assert dash["verse_count"] == 4
-    assert dash["fts_status"]["healthy"] is True
+    assert "fts_status" not in dash
 
     # Mutating route WITHOUT CSRF header is rejected with 403
     no_csrf_res = client.post(
@@ -92,12 +92,13 @@ def test_admin_login_cookies_csrf_and_crud(client: TestClient) -> None:
     del_res = client.delete(f"/api/v1/admin/users/{new_user_id}", headers=headers)
     assert del_res.status_code == 200
 
-    # Rebuild FTS5 index
-    rebuild_res = client.post("/api/v1/admin/lexical/rebuild-index", headers=headers)
-    assert rebuild_res.status_code == 200
-    assert rebuild_res.json()["data"]["indexed_verses"] == 4
+    # Removed lexical rebuild endpoint returns 404
+    assert (
+        client.post("/api/v1/admin/lexical/rebuild-index", headers=headers).status_code
+        == 404
+    )
 
-    # Audit log contains login failure, login success, user mutations, rebuild
+    # Audit log contains login failure, login success, user mutations
     audit_res = client.get("/api/v1/admin/audit-logs")
     assert audit_res.status_code == 200
     actions = {item["action"] for item in audit_res.json()["data"]["items"]}
@@ -105,5 +106,4 @@ def test_admin_login_cookies_csrf_and_crud(client: TestClient) -> None:
     assert "auth.login.success" in actions
     assert "user.created" in actions
     assert "user.deleted" in actions
-    assert "lexical.rebuild_index" in actions
 

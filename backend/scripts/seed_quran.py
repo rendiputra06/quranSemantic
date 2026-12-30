@@ -15,10 +15,9 @@ from sqlalchemy import select  # noqa: E402
 from app.core.config import DATA_DIR  # noqa: E402
 from app.core.database import SessionLocal  # noqa: E402
 from app.models.quran import Surah, Verse  # noqa: E402
-from app.repositories import quran_repo  # noqa: E402
 
 
-def seed_quran(surah_dir: Path) -> tuple[int, int, int]:
+def seed_quran(surah_dir: Path) -> tuple[int, int]:
     json_files = sorted(surah_dir.glob("*.json"), key=lambda p: int(p.stem))
     if not json_files:
         raise FileNotFoundError(f"Tidak ada file JSON surah di {surah_dir}")
@@ -92,15 +91,14 @@ def seed_quran(surah_dir: Path) -> tuple[int, int, int]:
                 verse_count += 1
 
         db.commit()
-        indexed = quran_repo.rebuild_fts_index(db)
 
-    return surah_count, verse_count, indexed
+    return surah_count, verse_count
 
 
 def main() -> None:
     surah_dir = DATA_DIR / "quran" / "surah"
-    surahs, verses, indexed = seed_quran(surah_dir)
-    print(f"Import selesai: {surahs} surah, {verses} ayat, {indexed} ayat terindeks FTS5.")
+    surahs, verses = seed_quran(surah_dir)
+    print(f"Import selesai: {surahs} surah, {verses} ayat.")
 
 
 if __name__ == "__main__":

@@ -18,9 +18,9 @@ const scheherazadeNew = Scheherazade_New({
 });
 
 export const metadata: Metadata = {
-  title: "QuranSemantic — Pencarian Leksikal & Semantik Al-Quran",
+  title: "QuranSemantic — Pencarian Semantik & Multi-View Al-Quran",
   description:
-    "Platform pencarian ayat Al-Quran modern berbasis FTS5 dan model semantik dengan desain konsisten serta keamanan tinggi.",
+    "Platform pencarian ayat Al-Quran modern berbasis model semantik dan Multi-View dengan desain konsisten serta keamanan tinggi.",
 };
 
 export default function RootLayout({

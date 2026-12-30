@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
-import { EvaluationV1Client } from "@/components/evaluation/EvaluationV1Client";
+import { EvaluationV3V4Client } from "@/components/evaluation/EvaluationV3V4Client";
 
 export const metadata: Metadata = {
-  title: "Evaluasi Pencarian V2 (Tanpa Ontologi) — QuranSemantic",
+  title: "Evaluasi Pencarian V2 (Multi-View Lanjutan) — QuranSemantic",
   description:
-    "Evaluasi terfokus 5 metode inti (Leksikal FTS5, Word2Vec, FastText, GloVe, dan Ensemble) tanpa ekspansi ontologi.",
+    "Konfigurasi Multi-View lanjutan dengan quick presets, perbandingan Weighted/Voting/Meta, grafik batang SVG, dan analisis sensitivitas threshold.",
 };
 
 export default function EvaluationV2Page() {
-  return <EvaluationV1Client variant="v2" />;
+  return <EvaluationV3V4Client mode="v2" />;
 }
-

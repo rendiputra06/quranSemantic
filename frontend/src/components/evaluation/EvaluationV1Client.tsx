@@ -55,64 +55,32 @@ const METHOD_GROUPS: Array<{
   items: Array<{ id: EvalMethodType; label: string }>;
 }> = [
   {
-    id: "lexical",
-    title: "Leksikal",
-    items: [{ id: "lexical", label: "Leksikal (FTS5)" }],
-  },
-  {
     id: "semantic",
-    title: "Semantik",
+    title: "Model Semantik & Multi-View",
     items: [
       { id: "word2vec", label: "Word2Vec" },
       { id: "fasttext", label: "FastText" },
       { id: "glove", label: "GloVe" },
-      { id: "ensemble", label: "Ensemble (3 Model)" },
-    ],
-  },
-  {
-    id: "ontology",
-    title: "Semantik + Ontologi",
-    items: [
-      { id: "ontology_word2vec", label: "Ontologi + Word2Vec" },
-      { id: "ontology_fasttext", label: "Ontologi + FastText" },
-      { id: "ontology_glove", label: "Ontologi + GloVe" },
-      { id: "ontology_ensemble", label: "Ontologi + Ensemble" },
+      { id: "multiview", label: "Multi-View (3 Model)" },
     ],
   },
 ];
 
-const ALL_METHOD_IDS: EvalMethodType[] = METHOD_GROUPS.flatMap((g) =>
-  g.items.map((i) => i.id)
-);
-
-const CORE_METHOD_IDS: EvalMethodType[] = [
-  "lexical",
+const ALL_METHOD_IDS: EvalMethodType[] = [
   "word2vec",
   "fasttext",
   "glove",
-  "ensemble",
+  "multiview",
 ];
 
 const DEFAULT_THRESHOLDS = {
   word2vec: 0.35,
   fasttext: 0.35,
   glove: 0.55,
-  ensemble: 0.4,
+  multiview: 0.4,
 };
 
-export function EvaluationV1Client({
-  variant = "v1",
-}: {
-  variant?: "v1" | "v2";
-}) {
-  const isV2 = variant === "v2";
-  const visibleGroups = useMemo(
-    () =>
-      isV2
-        ? METHOD_GROUPS.filter((g) => g.id !== "ontology")
-        : METHOD_GROUPS,
-    [isV2]
-  );
+export function EvaluationV1Client() {
   const { toast } = useToast();
 
   const [user, setUser] = useState<UserPublic | null>(null);
@@ -146,9 +114,8 @@ export function EvaluationV1Client({
   const [runError, setRunError] = useState<string | null>(null);
 
   // Config state
-  const [selectedMethods, setSelectedMethods] = useState<EvalMethodType[]>(
-    isV2 ? CORE_METHOD_IDS : ALL_METHOD_IDS
-  );
+  const [selectedMethods, setSelectedMethods] =
+    useState<EvalMethodType[]>(ALL_METHOD_IDS);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [thresholds, setThresholds] = useState(DEFAULT_THRESHOLDS);
   const [resultLimit, setResultLimit] = useState(0);
@@ -228,7 +195,7 @@ export function EvaluationV1Client({
           word2vec: d.threshold_word2vec,
           fasttext: d.threshold_fasttext,
           glove: d.threshold_glove,
-          ensemble: d.threshold_ensemble,
+          multiview: d.threshold_multiview,
         });
       })
       .catch(() => {
@@ -453,7 +420,6 @@ export function EvaluationV1Client({
           fp_verses: [] as string[],
           fn_verses: [] as string[],
           found_verses: [] as string[],
-          expanded_queries: null as string[] | null,
           liveRef: null as EvaluationMethodResult | null,
         })),
       };
@@ -491,9 +457,8 @@ export function EvaluationV1Client({
       r.total_relevant,
       r.error || "OK",
     ]);
-    const savedPrefix = isV2 ? "evaluasi_v2" : "evaluasi_v1";
     exportResultsAsCsv(
-      `${savedPrefix}_${selectedQuery.text.replace(/\s+/g, "_")}.csv`,
+      `evaluasi_v1_${selectedQuery.text.replace(/\s+/g, "_")}.csv`,
       headers,
       rows
     );
@@ -501,9 +466,8 @@ export function EvaluationV1Client({
 
   function handleExportJson() {
     if (!displayRows || !selectedQuery) return;
-    const savedPrefix = isV2 ? "evaluasi_v2" : "evaluasi_v1";
     exportResultsAsJson(
-      `${savedPrefix}_${selectedQuery.text.replace(/\s+/g, "_")}.json`,
+      `evaluasi_v1_${selectedQuery.text.replace(/\s+/g, "_")}.json`,
       {
         query: selectedQuery.text,
         total_relevant: relevantTotal,
@@ -523,7 +487,6 @@ export function EvaluationV1Client({
           exec_time_ms: item.exec_time_ms,
           total_found: item.total_found,
           total_relevant: item.total_relevant,
-          expanded_queries: item.expanded_queries,
         })),
       }
     );
@@ -535,14 +498,11 @@ export function EvaluationV1Client({
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-[var(--text)]">
-            {isV2
-              ? "Evaluasi Pencarian — Versi 2 (Tanpa Ontologi)"
-              : "Evaluasi Pencarian — Versi 1 (Lengkap)"}
+            Evaluasi Pencarian — Versi 1 (Dasar)
           </h1>
           <p className="mt-1 text-sm text-[var(--text-muted)]">
-            {isV2
-              ? "Evaluasi terfokus 5 metode inti (Leksikal FTS5, Word2Vec, FastText, GloVe, dan Ensemble) tanpa ekspansi ontologi."
-              : "Bandingkan performa Leksikal (FTS5), Semantik (Word2Vec, FastText, GloVe, Ensemble), dan Semantik + Ontologi dengan metrik Precision, Recall, dan F1-Score."}
+            Bandingkan performa model Semantik (Word2Vec, FastText, GloVe) dan
+            Multi-View (3 Model) dengan metrik Precision, Recall, dan F1-Score.
           </p>
         </div>
         {!isAdmin && (
@@ -826,13 +786,8 @@ export function EvaluationV1Client({
                 </div>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div
-                  className={cn(
-                    "grid gap-4",
-                    isV2 ? "sm:grid-cols-2" : "sm:grid-cols-3"
-                  )}
-                >
-                  {visibleGroups.map((group) => {
+                <div className="grid gap-4">
+                  {METHOD_GROUPS.map((group) => {
                     const allChecked = group.items.every((i) =>
                       selectedMethods.includes(i.id)
                     );
@@ -882,7 +837,7 @@ export function EvaluationV1Client({
                           ["word2vec", "Threshold Word2Vec"],
                           ["fasttext", "Threshold FastText"],
                           ["glove", "Threshold GloVe"],
-                          ["ensemble", "Threshold Ensemble"],
+                          ["multiview", "Threshold Multi-View"],
                         ] as const
                       ).map(([key, label]) => (
                         <div key={key} className="space-y-1">
@@ -1126,13 +1081,6 @@ export function EvaluationV1Client({
                                     <Badge variant="emerald">Terbaik</Badge>
                                   )}
                                 </div>
-                                {r.expanded_queries &&
-                                  r.expanded_queries.length > 1 && (
-                                    <p className="mt-0.5 text-[10px] font-normal text-[var(--text-muted)]">
-                                      Ekspansi: {r.expanded_queries.slice(1, 6).join(", ")}
-                                      {r.expanded_queries.length > 6 ? "…" : ""}
-                                    </p>
-                                  )}
                                 {r.error && (
                                   <p className="mt-0.5 text-[11px] font-normal text-red-600 dark:text-red-400">
                                     {r.error}

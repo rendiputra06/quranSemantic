@@ -63,7 +63,8 @@ def test_public_search_defaults_accessible(admin_models_client: TestClient) -> N
     data = res.json()["data"]
     assert data["default_semantic_model"] == "word2vec"
     assert data["max_page_size"] == 50
-    assert data["max_regex_length"] == 80
+    assert "max_regex_length" not in data
+    assert "threshold_multiview" in data
 
 
 def test_search_settings_rbac_csrf_validation_and_enforcement(
@@ -95,7 +96,6 @@ def test_search_settings_rbac_csrf_validation_and_enforcement(
     update_payload["threshold_glove"] = 0.6
     update_payload["default_page_size"] = 10
     update_payload["max_page_size"] = 20
-    update_payload["max_regex_length"] = 25
 
     # Missing CSRF -> 403
     assert (
@@ -123,22 +123,21 @@ def test_search_settings_rbac_csrf_validation_and_enforcement(
     assert pub_defaults["default_semantic_model"] == "fasttext"
     assert pub_defaults["threshold_glove"] == 0.6
     assert pub_defaults["max_page_size"] == 20
-    assert pub_defaults["max_regex_length"] == 25
 
-    # Enforcement on lexical search: page_size > max_page_size (20) rejected with 400
+    # Removed lexical endpoint returns 404
     assert (
         admin_models_client.post(
             "/api/v1/search/lexical",
-            json={"query": "sabar", "mode": "all_words", "page_size": 30},
+            json={"query": "sabar", "mode": "all_words"},
         ).status_code
-        == 400
+        == 404
     )
 
-    # Enforcement on regex length > 25 rejected with 400
+    # Enforcement on semantic search: page_size > max_page_size (20) rejected with 400
     assert (
         admin_models_client.post(
-            "/api/v1/search/lexical",
-            json={"query": "a" * 30, "mode": "regex"},
+            "/api/v1/search/semantic",
+            json={"query": "sabar", "model": "word2vec", "page_size": 30},
         ).status_code
         == 400
     )
@@ -149,7 +148,6 @@ def test_search_settings_rbac_csrf_validation_and_enforcement(
     )
     assert reset_res.status_code == 200
     assert reset_res.json()["data"]["max_page_size"] == 50
-    assert reset_res.json()["data"]["max_regex_length"] == 80
 
     # Audit log recorded both update and reset
     actions = {
@@ -168,7 +166,7 @@ def test_models_overview_and_test_bench(admin_models_client: TestClient) -> None
     ov_res = admin_models_client.get("/api/v1/admin/models/overview")
     assert ov_res.status_code == 200
     ov = ov_res.json()["data"]
-    assert ov["fts_status"]["healthy"] is True
+    assert "fts_status" not in ov
     assert len(ov["semantic_models"]) == 4
     assert all(m["file_size_bytes"] > 0 for m in ov["semantic_models"])
     assert ov["build_job"]["status"] == "idle"
@@ -189,11 +187,10 @@ def test_models_overview_and_test_bench(admin_models_client: TestClient) -> None
     assert tb_res.status_code == 200, tb_res.text
     engines = tb_res.json()["data"]["engines"]
     assert [e["engine_id"] for e in engines] == [
-        "lexical",
         "word2vec",
         "fasttext",
         "glove",
-        "ensemble",
+        "multiview",
     ]
     assert all(e["ready"] is True and e["total_hits"] >= 1 for e in engines)
 

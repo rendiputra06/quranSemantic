@@ -10,6 +10,8 @@ from app.schemas.common import ApiResponse
 from app.schemas.playground import (
     IndexingSimulateRequest,
     IndexingSimulateResponse,
+    ModelInspectRequest,
+    ModelInspectResponse,
     NeighborsResponse,
     PlaygroundModelType,
     PlaygroundSimulateRequest,
@@ -72,6 +74,17 @@ def list_vectors(
     return ApiResponse(data=data)
 
 
+@router.post("/inspect", response_model=ApiResponse[ModelInspectResponse])
+def inspect_models(
+    payload: ModelInspectRequest,
+    db: Session = Depends(get_db),
+) -> ApiResponse[ModelInspectResponse]:
+    return ApiResponse(
+        data=playground_service.inspect_model_comparison(db, payload),
+        message="Inspeksi perbandingan model selesai.",
+    )
+
+
 @router.get(
     "/vectors/{surah_number}/{verse_number}",
     response_model=ApiResponse[VectorDetailResponse],
@@ -91,4 +104,15 @@ def get_vector_detail(
         match_word=match_word,
     )
     return ApiResponse(data=data)
+
+
+@router.post("/inspect", response_model=ApiResponse[ModelInspectResponse])
+def inspect_models(
+    payload: ModelInspectRequest,
+    db: Session = Depends(get_db),
+) -> ApiResponse[ModelInspectResponse]:
+    return ApiResponse(
+        data=playground_service.inspect_model_comparison(db, payload),
+        message="Inspeksi perbandingan model selesai.",
+    )
 

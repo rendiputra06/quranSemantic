@@ -25,7 +25,7 @@ import { useToast } from "@/components/ui/Toast";
 import { ApiError, apiFetch } from "@/lib/api";
 import { exportResultsAsCsv, exportResultsAsJson } from "@/lib/export";
 import type {
-  EnsembleMethodMode,
+  MultiViewMethodMode,
   EvaluationAdvancedRunResponse,
   EvaluationQueryOut,
 } from "@/lib/types/api";
@@ -67,7 +67,7 @@ export function EvaluationV5Client() {
   const [querySearch, setQuerySearch] = useState("");
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
-  const [strategy, setStrategy] = useState<Exclude<EnsembleMethodMode, "all">>("weighted");
+  const [strategy, setStrategy] = useState<Exclude<MultiViewMethodMode, "all">>("weighted");
   const [resultLimit, setResultLimit] = useState(10);
   const [applyBaseline, setApplyBaseline] = useState(true);
   const [rows, setRows] = useState<BatchRowState[]>(makeDefaultRows);
@@ -175,15 +175,15 @@ export function EvaluationV5Client() {
               method: "POST",
               signal: controller.signal,
               body: JSON.stringify({
-                selected_methods: ["ensemble"],
+                selected_methods: ["multiview"],
                 result_limit: resultLimit,
                 threshold_per_model: {
                   word2vec: row.w2v,
                   fasttext: row.ft,
                   glove: row.gv,
-                  ensemble: Number(((row.w2v + row.ft + row.gv) / 3).toFixed(2)),
+                  multiview: Number(((row.w2v + row.ft + row.gv) / 3).toFixed(2)),
                 },
-                ensemble_config: {
+                multiview_config: {
                   method: strategy,
                   w2v_threshold: row.w2v,
                   ft_threshold: row.ft,
@@ -196,10 +196,10 @@ export function EvaluationV5Client() {
               }),
             }
           );
-          const ens = res.data.results.find((item) =>
-            item.method.startsWith("ensemble")
+          const mv = res.data.results.find((item) =>
+            item.method.startsWith("multiview")
           );
-          if (!ens || ens.error) {
+          if (!mv || mv.error) {
             setRows((prev) =>
               prev.map((r) =>
                 r.id === row.id
@@ -207,7 +207,7 @@ export function EvaluationV5Client() {
                       ...r,
                       status: "error",
                       progress: 100,
-                      error: ens?.error || "Tidak ada hasil ensemble.",
+                      error: mv?.error || "Tidak ada hasil Multi-View.",
                     }
                   : r
               )
@@ -220,14 +220,14 @@ export function EvaluationV5Client() {
                       ...r,
                       status: "done",
                       progress: 100,
-                      isOverride: ens.is_custom_override,
-                      tp: ens.true_positive,
-                      fp: ens.false_positive,
-                      fn: ens.false_negative,
-                      precision: ens.precision,
-                      recall: ens.recall,
-                      f1: ens.f1,
-                      execMs: ens.exec_time_ms,
+                      isOverride: mv.is_custom_override,
+                      tp: mv.true_positive,
+                      fp: mv.false_positive,
+                      fn: mv.false_negative,
+                      precision: mv.precision,
+                      recall: mv.recall,
+                      f1: mv.f1,
+                      execMs: mv.exec_time_ms,
                     }
                   : r
               )
@@ -278,7 +278,7 @@ export function EvaluationV5Client() {
   function handleExportCsv() {
     if (!selectedQuery || completedRows.length === 0) return;
     exportResultsAsCsv(
-      `exp_v5_${selectedQuery.text.replace(/\s+/g, "_")}.csv`,
+      `exp_v4_${selectedQuery.text.replace(/\s+/g, "_")}.csv`,
       [
         "Set",
         "Topik",
@@ -305,7 +305,7 @@ export function EvaluationV5Client() {
         (r.precision ?? 0).toFixed(4),
         (r.recall ?? 0).toFixed(4),
         (r.f1 ?? 0).toFixed(4),
-        r.isOverride ? "Baseline V4" : "Live",
+        r.isOverride ? "Baseline V3" : "Live",
       ])
     );
   }
@@ -313,7 +313,7 @@ export function EvaluationV5Client() {
   function handleExportJson() {
     if (!selectedQuery || completedRows.length === 0) return;
     exportResultsAsJson(
-      `exp_v5_${selectedQuery.text.replace(/\s+/g, "_")}.json`,
+      `exp_v4_${selectedQuery.text.replace(/\s+/g, "_")}.json`,
       {
         topic: selectedQuery.text,
         strategy,
@@ -329,7 +329,7 @@ export function EvaluationV5Client() {
       <div>
         <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-[var(--text)]">
           <FlaskConical className="h-6 w-6 text-[var(--primary)]" />
-          Laboratorium Batch Evaluasi (V5)
+          Laboratorium Batch Evaluasi (V4)
         </h1>
         <p className="mt-1 text-sm text-[var(--text-muted)]">
           Uji hingga 10 kombinasi threshold Word2Vec, FastText, dan GloVe secara
@@ -479,7 +479,7 @@ export function EvaluationV5Client() {
                     disabled={isRunning}
                     onChange={(e) =>
                       setStrategy(
-                        e.target.value as Exclude<EnsembleMethodMode, "all">
+                        e.target.value as Exclude<MultiViewMethodMode, "all">
                       )
                     }
                     className="h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 text-xs text-[var(--text)]"
@@ -515,7 +515,7 @@ export function EvaluationV5Client() {
                     onChange={(e) => setApplyBaseline(e.target.checked)}
                     className="h-3.5 w-3.5 rounded accent-emerald-600"
                   />
-                  Gunakan Aturan Baseline V4 jika cocok
+                  Gunakan Aturan Baseline V3 jika cocok
                 </label>
               </div>
             </CardContent>
@@ -554,7 +554,7 @@ export function EvaluationV5Client() {
                           </Badge>
                         )}
                         {row.isOverride && (
-                          <Badge variant="amber">Baseline V4</Badge>
+                          <Badge variant="amber">Baseline V3</Badge>
                         )}
                         {row.status === "running" && (
                           <Badge variant="teal">Menjalankan…</Badge>

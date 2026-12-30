@@ -74,7 +74,7 @@ export default function AdminSearchSettingsPage() {
       threshold_word2vec: data.threshold_word2vec,
       threshold_fasttext: data.threshold_fasttext,
       threshold_glove: data.threshold_glove,
-      threshold_ensemble: data.threshold_ensemble,
+      threshold_multiview: data.threshold_multiview,
       use_adaptive_threshold: data.use_adaptive_threshold,
       combo_default: data.combo_default,
       combo_weight_w2v: data.combo_weight_w2v,
@@ -85,8 +85,6 @@ export default function AdminSearchSettingsPage() {
       combo_use_voting_filter: data.combo_use_voting_filter,
       default_page_size: data.default_page_size,
       max_page_size: data.max_page_size,
-      max_regex_length: data.max_regex_length,
-      max_regex_scan_seconds: data.max_regex_scan_seconds,
     });
     setUpdatedAt(data.updated_at);
     setDirty(false);
@@ -227,7 +225,7 @@ export default function AdminSearchSettingsPage() {
                 <option value="word2vec">Word2Vec (PPMI-SVD)</option>
                 <option value="fasttext">FastText (Subword 3-5gram)</option>
                 <option value="glove">GloVe (Co-occurrence SVD)</option>
-                <option value="ensemble">Ensemble (3 Model)</option>
+                <option value="multiview">Multi-View (3 Model)</option>
               </Select>
             </div>
 
@@ -275,12 +273,12 @@ export default function AdminSearchSettingsPage() {
               onChange={(v) => updateField("threshold_glove", v)}
             />
             <SliderField
-              label="Threshold Ensemble"
-              value={form.threshold_ensemble}
+              label="Threshold Multi-View"
+              value={form.threshold_multiview}
               min={0.1}
               max={0.9}
               step={0.05}
-              onChange={(v) => updateField("threshold_ensemble", v)}
+              onChange={(v) => updateField("threshold_multiview", v)}
             />
           </div>
         </CardContent>
@@ -318,7 +316,7 @@ export default function AdminSearchSettingsPage() {
                 <option value="w2v_ft">Word2Vec + FastText</option>
                 <option value="w2v_glove">Word2Vec + GloVe</option>
                 <option value="ft_glove">FastText + GloVe</option>
-                <option value="ensemble3">Ensemble (3 Model)</option>
+                <option value="multiview3">Multi-View (3 Model)</option>
               </Select>
             </div>
             <SliderField
@@ -379,27 +377,26 @@ export default function AdminSearchSettingsPage() {
                 }
                 className="h-4 w-4 rounded accent-emerald-600"
               />
-              <span>Default filter voting Ensemble (≥2 model)</span>
+              <span>Default filter voting Multi-View (≥2 model)</span>
             </label>
           </div>
         </CardContent>
       </Card>
 
-      {/* Card 3: Lexical & Security Limits */}
+      {/* Card 3: Pagination & Security Limits */}
       <Card>
         <CardHeader>
           <div>
             <h2 className="text-sm font-semibold text-[var(--text)]">
-              Default Leksikal &amp; Batas Keamanan
+              Paginasi &amp; Batas Keamanan
             </h2>
             <p className="text-xs text-[var(--text-muted)]">
-              Diterapkan langsung di sisi backend untuk mencegah beban berlebih
-              dan serangan ReDoS.
+              Diterapkan langsung di sisi backend untuk mencegah beban berlebih.
             </p>
           </div>
         </CardHeader>
         <CardContent>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label
                 htmlFor="default-page-size"
@@ -440,49 +437,6 @@ export default function AdminSearchSettingsPage() {
               />
               <p className="mt-1 text-[11px] text-[var(--text-muted)]">
                 Hard limit server 10–50
-              </p>
-            </div>
-            <div>
-              <label
-                htmlFor="max-regex-length"
-                className="mb-1 block text-xs font-medium text-[var(--text)]"
-              >
-                Maks. Panjang Regex
-              </label>
-              <Input
-                id="max-regex-length"
-                type="number"
-                min={20}
-                max={120}
-                value={form.max_regex_length}
-                onChange={(e) =>
-                  updateField("max_regex_length", Number(e.target.value))
-                }
-              />
-              <p className="mt-1 text-[11px] text-[var(--text-muted)]">
-                Karakter (20–120)
-              </p>
-            </div>
-            <div>
-              <label
-                htmlFor="max-regex-timeout"
-                className="mb-1 block text-xs font-medium text-[var(--text)]"
-              >
-                Timeout Scan Regex (detik)
-              </label>
-              <Input
-                id="max-regex-timeout"
-                type="number"
-                step={0.1}
-                min={0.2}
-                max={3.0}
-                value={form.max_regex_scan_seconds}
-                onChange={(e) =>
-                  updateField("max_regex_scan_seconds", Number(e.target.value))
-                }
-              />
-              <p className="mt-1 text-[11px] text-[var(--text-muted)]">
-                Batas aman 0.2–3.0s
               </p>
             </div>
           </div>

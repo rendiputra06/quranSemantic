@@ -1,4 +1,4 @@
-"""Pydantic schemas for Evaluation V1 queries, ground truth, XLSX import, and runs."""
+"""Pydantic schemas for Evaluation (V1–V4: Semantic & Multi-View only, zero lexical/ontology)."""
 from __future__ import annotations
 
 from datetime import datetime
@@ -6,28 +6,13 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-EvalMethodType = Literal[
-    "lexical",
-    "word2vec",
-    "fasttext",
-    "glove",
-    "ensemble",
-    "ontology_word2vec",
-    "ontology_fasttext",
-    "ontology_glove",
-    "ontology_ensemble",
-]
+EvalMethodType = Literal["word2vec", "fasttext", "glove", "multiview"]
 
 ALL_EVAL_METHODS: tuple[EvalMethodType, ...] = (
-    "lexical",
     "word2vec",
     "fasttext",
     "glove",
-    "ensemble",
-    "ontology_word2vec",
-    "ontology_fasttext",
-    "ontology_glove",
-    "ontology_ensemble",
+    "multiview",
 )
 
 
@@ -131,7 +116,7 @@ class EvaluationRunRequest(BaseModel):
     ) -> dict[str, float] | None:
         if value is None:
             return None
-        allowed = {"word2vec", "fasttext", "glove", "ensemble"}
+        allowed = {"word2vec", "fasttext", "glove", "multiview"}
         cleaned: dict[str, float] = {}
         for key, raw in value.items():
             if key not in allowed:
@@ -164,7 +149,6 @@ class EvaluationMethodResult(BaseModel):
     fp_verses: list[str] = Field(default_factory=list)
     fn_verses: list[str] = Field(default_factory=list)
     found_verses: list[str] = Field(default_factory=list)
-    expanded_queries: list[str] | None = None
 
 
 class EvaluationRunSummary(BaseModel):
@@ -213,18 +197,15 @@ class EvaluationLogOut(BaseModel):
     changed_at: datetime
 
 
-# --- V3 / V4 / V5 Advanced Evaluation & Custom Rules ---
+# --- Multi-View Lanjutan (V2), Terpadu (V3), & Lab Batch (V4) ---
 
-EnsembleMethodMode = Literal["weighted", "voting", "meta", "all"]
-AdvancedEvalMethodType = Literal[
-    "lexical", "word2vec", "fasttext", "glove", "ensemble"
-]
-SweepModelType = Literal["word2vec", "fasttext", "glove", "ensemble"]
+MultiViewMethodMode = Literal["weighted", "voting", "meta", "all"]
+SweepModelType = Literal["word2vec", "fasttext", "glove", "multiview"]
 
 
-class EnsembleConfigIn(BaseModel):
+class MultiViewConfigIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    method: EnsembleMethodMode = "weighted"
+    method: MultiViewMethodMode = "weighted"
     w2v_weight: float = Field(default=1.0, ge=0.0, le=2.0)
     ft_weight: float = Field(default=1.0, ge=0.0, le=2.0)
     glove_weight: float = Field(default=1.0, ge=0.0, le=2.0)
@@ -237,12 +218,12 @@ class EnsembleConfigIn(BaseModel):
 
 class EvaluationAdvancedRunRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    selected_methods: list[AdvancedEvalMethodType] = Field(
-        default_factory=lambda: ["lexical", "word2vec", "fasttext", "glove", "ensemble"]
+    selected_methods: list[EvalMethodType] = Field(
+        default_factory=lambda: list(ALL_EVAL_METHODS)
     )
     result_limit: int = Field(default=0, ge=0, le=500)
     threshold_per_model: dict[str, float] | None = None
-    ensemble_config: EnsembleConfigIn = Field(default_factory=EnsembleConfigIn)
+    multiview_config: MultiViewConfigIn = Field(default_factory=MultiViewConfigIn)
     save_results: bool = True
     apply_custom_override: bool = False
 
@@ -253,7 +234,7 @@ class EvaluationAdvancedRunRequest(BaseModel):
     ) -> dict[str, float] | None:
         if value is None:
             return None
-        allowed = {"word2vec", "fasttext", "glove", "ensemble"}
+        allowed = {"word2vec", "fasttext", "glove", "multiview"}
         cleaned: dict[str, float] = {}
         for key, raw in value.items():
             if key not in allowed:
@@ -270,10 +251,10 @@ class EvaluationAdvancedRunRequest(BaseModel):
 class EvaluationAdvancedMethodResult(EvaluationMethodResult):
     accuracy: float = 0.0
     is_custom_override: bool = False
-    ensemble_strategy: str | None = None
+    multiview_strategy: str | None = None
 
 
-class EnsembleAnalysisOut(BaseModel):
+class MultiViewAnalysisOut(BaseModel):
     best_precision_label: str
     best_precision: float
     best_recall_label: str
@@ -291,13 +272,13 @@ class EvaluationAdvancedRunResponse(BaseModel):
     saved: bool
     is_overridden: bool = False
     summary: EvaluationRunSummary
-    ensemble_analysis: EnsembleAnalysisOut | None = None
+    multiview_analysis: MultiViewAnalysisOut | None = None
     results: list[EvaluationAdvancedMethodResult]
 
 
 class ThresholdSweepRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    model: SweepModelType = "ensemble"
+    model: SweepModelType = "multiview"
     thresholds: list[float] = Field(
         default_factory=lambda: [0.25, 0.35, 0.45, 0.55, 0.65, 0.75],
         min_length=2,
@@ -394,4 +375,3 @@ class CustomRuleBulkImportResponse(BaseModel):
     inserted: int
     updated: int
     total: int
-

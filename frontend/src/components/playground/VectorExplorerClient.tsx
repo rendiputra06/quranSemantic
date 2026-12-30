@@ -140,7 +140,7 @@ export function VectorExplorerClient() {
                   <option value="word2vec">Word2Vec</option>
                   <option value="fasttext">FastText (Subword)</option>
                   <option value="glove">GloVe</option>
-                  <option value="ensemble">Ensemble (3 Model)</option>
+                  <option value="multiview">Multi-View (3 Model)</option>
                 </Select>
               </div>
 

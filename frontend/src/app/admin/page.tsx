@@ -20,11 +20,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/Card";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
 import { apiFetch, ApiError } from "@/lib/api";
-import type {
-  DashboardStats,
-  RebuildIndexResponse,
-  SemanticModelInfo,
-} from "@/lib/types/api";
+import type { DashboardStats, SemanticModelInfo } from "@/lib/types/api";
 import { formatDateTime, formatNumber } from "@/lib/utils";
 
 function actionBadgeVariant(
@@ -42,7 +38,6 @@ export default function AdminDashboardPage() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [rebuilding, setRebuilding] = useState(false);
   const [reloadingModels, setReloadingModels] = useState(false);
 
   const loadDashboard = useCallback(async () => {
@@ -65,30 +60,6 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     loadDashboard();
   }, [loadDashboard]);
-
-  async function handleRebuildIndex() {
-    setRebuilding(true);
-    try {
-      const res = await apiFetch<RebuildIndexResponse>(
-        "/admin/lexical/rebuild-index",
-        { method: "POST" }
-      );
-      toast(
-        `Indeks FTS5 dibangun ulang: ${formatNumber(res.data.indexed_verses)} ayat (${res.data.duration_ms.toFixed(1)} ms).`,
-        "success"
-      );
-      await loadDashboard();
-    } catch (err) {
-      toast(
-        err instanceof ApiError
-          ? err.message
-          : "Gagal membangun ulang indeks FTS5.",
-        "error"
-      );
-    } finally {
-      setRebuilding(false);
-    }
-  }
 
   async function handleReloadSemanticModels() {
     setReloadingModels(true);
@@ -169,39 +140,6 @@ export default function AdminDashboardPage() {
           tone="amber"
         />
       </div>
-
-      {/* FTS5 Lexical Index Health */}
-      <Card>
-        <CardContent className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-sm font-semibold text-[var(--text)]">
-                Status Indeks Leksikal (SQLite FTS5)
-              </h2>
-              <Badge variant={stats.fts_status.healthy ? "emerald" : "red"}>
-                {stats.fts_status.healthy ? "Sehat & Sinkron" : "Perlu Rebuild"}
-              </Badge>
-            </div>
-            <p className="text-xs text-[var(--text-muted)]">
-              {formatNumber(stats.fts_status.indexed_verses)} dari{" "}
-              {formatNumber(stats.fts_status.total_verses)} ayat terindeks ·
-              Tanpa deserialisasi <code>pickle</code>
-            </p>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={rebuilding}
-            onClick={handleRebuildIndex}
-          >
-            <RefreshCw
-              className={rebuilding ? "h-4 w-4 animate-spin" : "h-4 w-4"}
-            />
-            {rebuilding ? "Membangun ulang..." : "Bangun Ulang Indeks"}
-          </Button>
-        </CardContent>
-      </Card>
 
       {/* Zero-Pickle Semantic Models Status */}
       <Card>

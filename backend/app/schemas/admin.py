@@ -9,13 +9,6 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from app.schemas.search import ComboType, SemanticModelInfo, SemanticModelType
 
 
-class FtsStatus(BaseModel):
-    total_verses: int
-    indexed_verses: int
-    total_surahs: int
-    healthy: bool
-
-
 class RecentSearchItem(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -48,16 +41,9 @@ class DashboardStats(BaseModel):
     user_count: int
     active_user_count: int
     total_searches: int
-    fts_status: FtsStatus
     semantic_models: list[SemanticModelInfo] = Field(default_factory=list)
     recent_searches: list[RecentSearchItem]
     recent_audit_logs: list[AuditLogItem]
-
-
-class RebuildIndexResponse(BaseModel):
-    indexed_verses: int
-    total_verses: int
-    duration_ms: float
 
 
 class CreateUserRequest(BaseModel):
@@ -98,7 +84,7 @@ class SearchSettingsOut(BaseModel):
     threshold_word2vec: float
     threshold_fasttext: float
     threshold_glove: float
-    threshold_ensemble: float
+    threshold_multiview: float
     use_adaptive_threshold: bool
     combo_default: ComboType
     combo_weight_w2v: float
@@ -109,8 +95,6 @@ class SearchSettingsOut(BaseModel):
     combo_use_voting_filter: bool
     default_page_size: int
     max_page_size: int
-    max_regex_length: int
-    max_regex_scan_seconds: float
     updated_at: datetime
     updated_by_id: int | None = None
 
@@ -122,7 +106,7 @@ class SearchSettingsUpdateRequest(BaseModel):
     threshold_word2vec: float = Field(..., ge=0.0, le=1.0)
     threshold_fasttext: float = Field(..., ge=0.0, le=1.0)
     threshold_glove: float = Field(..., ge=0.0, le=1.0)
-    threshold_ensemble: float = Field(..., ge=0.0, le=1.0)
+    threshold_multiview: float = Field(..., ge=0.0, le=1.0)
     use_adaptive_threshold: bool
     combo_default: ComboType
     combo_weight_w2v: float = Field(..., ge=0.0, le=3.0)
@@ -133,8 +117,6 @@ class SearchSettingsUpdateRequest(BaseModel):
     combo_use_voting_filter: bool
     default_page_size: int = Field(..., ge=5, le=50)
     max_page_size: int = Field(..., ge=10, le=50)
-    max_regex_length: int = Field(..., ge=20, le=120)
-    max_regex_scan_seconds: float = Field(..., ge=0.2, le=3.0)
 
     @model_validator(mode="after")
     def validate_page_size_bounds(self) -> "SearchSettingsUpdateRequest":
@@ -165,7 +147,6 @@ class ModelBuildJobStatus(BaseModel):
 
 
 class ModelsOverviewResponse(BaseModel):
-    fts_status: FtsStatus
     semantic_models: list[SemanticModelInfo]
     build_job: ModelBuildJobStatus
 

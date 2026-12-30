@@ -15,9 +15,8 @@ import {
   LogIn,
   Menu,
   Microscope,
-  Search,
+  Scale,
   ShieldCheck,
-  SlidersHorizontal,
   X,
 } from "lucide-react";
 import { BrandLogo } from "@/components/layout/BrandLogo";
@@ -28,15 +27,9 @@ import { cn } from "@/lib/utils";
 
 const SEARCH_ITEMS = [
   {
-    href: "/search/lexical",
-    label: "Leksikal",
-    description: "Kata kunci, frasa persis & regex aman (FTS5)",
-    icon: Search,
-  },
-  {
     href: "/search/semantic",
     label: "Semantik",
-    description: "Pencarian makna dengan Word2Vec, FastText, GloVe & Ensemble",
+    description: "Pencarian makna dengan Word2Vec, FastText, GloVe & Multi-View",
     icon: Brain,
   },
   {
@@ -50,31 +43,25 @@ const SEARCH_ITEMS = [
 const EVALUATION_ITEMS = [
   {
     href: "/evaluation",
-    label: "Versi 1 (Lengkap)",
-    description: "Leksikal, Semantik, Ensemble & Ontologi (TP/FP/FN)",
+    label: "Versi 1 (Dasar)",
+    description: "Evaluasi Word2Vec, FastText, GloVe & Multi-View (TP/FP/FN)",
     icon: ClipboardCheck,
   },
   {
     href: "/evaluation/v2",
-    label: "Versi 2 (Tanpa Ontologi)",
-    description: "Evaluasi ringkas 5 metode inti tanpa ekspansi ontologi",
-    icon: SlidersHorizontal,
-  },
-  {
-    href: "/evaluation/v3",
-    label: "Versi 3 (Ensemble)",
+    label: "Versi 2 (Multi-View)",
     description: "Preset bobot, voting/meta, grafik & sensitivitas threshold",
     icon: GitCompareArrows,
   },
   {
-    href: "/evaluation/v4",
-    label: "Versi 4 (Terpadu)",
+    href: "/evaluation/v3",
+    label: "Versi 3 (Terpadu)",
     description: "Evaluasi live + integrasi aturan baseline terverifikasi",
     icon: ShieldCheck,
   },
   {
-    href: "/evaluation/v5",
-    label: "Laboratorium Batch (V5)",
+    href: "/evaluation/v4",
+    label: "Laboratorium Batch (V4)",
     description: "Eksperimen multi-threshold hingga 10 set + grafik tren",
     icon: FlaskConical,
   },
@@ -84,7 +71,7 @@ const PLAYGROUND_ITEMS = [
   {
     href: "/playground",
     label: "Pipeline Simulator",
-    description: "Simulasi Single & Ensemble interaktif + evaluasi P/R/F1",
+    description: "Simulasi Single & Multi-View interaktif + evaluasi P/R/F1",
     icon: FlaskConical,
   },
   {
@@ -98,6 +85,12 @@ const PLAYGROUND_ITEMS = [
     label: "Vector Explorer",
     description: "Jelajahi 6.236 vektor ayat & inspeksi dot product",
     icon: Compass,
+  },
+  {
+    href: "/playground/model-inspector",
+    label: "Model Inspector",
+    description: "Bandingkan vektor kata, kata serupa & heatmap dua model",
+    icon: Scale,
   },
 ];
 

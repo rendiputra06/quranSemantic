@@ -23,7 +23,7 @@ class SearchSetting(Base):
     threshold_word2vec: Mapped[float] = mapped_column(Float, nullable=False, default=0.35)
     threshold_fasttext: Mapped[float] = mapped_column(Float, nullable=False, default=0.35)
     threshold_glove: Mapped[float] = mapped_column(Float, nullable=False, default=0.55)
-    threshold_ensemble: Mapped[float] = mapped_column(Float, nullable=False, default=0.40)
+    threshold_multiview: Mapped[float] = mapped_column(Float, nullable=False, default=0.40)
     use_adaptive_threshold: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False
     )
@@ -40,10 +40,6 @@ class SearchSetting(Base):
 
     default_page_size: Mapped[int] = mapped_column(Integer, nullable=False, default=20)
     max_page_size: Mapped[int] = mapped_column(Integer, nullable=False, default=50)
-    max_regex_length: Mapped[int] = mapped_column(Integer, nullable=False, default=80)
-    max_regex_scan_seconds: Mapped[float] = mapped_column(
-        Float, nullable=False, default=1.0
-    )
 
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow, onupdate=_utcnow

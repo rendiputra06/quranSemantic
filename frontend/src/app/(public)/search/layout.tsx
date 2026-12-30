@@ -2,15 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Brain, ChevronRight, Layers, Search } from "lucide-react";
+import { Brain, ChevronRight, Layers } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const TABS = [
-  {
-    href: "/search/lexical",
-    label: "Leksikal",
-    icon: Search,
-  },
   {
     href: "/search/semantic",
     label: "Semantik",
@@ -83,4 +78,3 @@ export default function SearchWorkspaceLayout({
     </div>
   );
 }
-

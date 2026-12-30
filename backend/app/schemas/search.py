@@ -1,55 +1,12 @@
-"""Lexical, semantic, and model combination search schemas."""
+"""Semantic and Multi-View combination search schemas."""
 from __future__ import annotations
 
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-SearchMode = Literal["all_words", "any_word", "exact_phrase", "regex"]
-SemanticModelType = Literal["word2vec", "fasttext", "glove", "ensemble"]
-ComboType = Literal["w2v_ft", "w2v_glove", "ft_glove", "ensemble3"]
-
-
-class LexicalSearchRequest(BaseModel):
-    query: str = Field(..., min_length=1, max_length=120)
-    mode: SearchMode = "all_words"
-    surah_number: int | None = Field(default=None, ge=1, le=114)
-    page: int = Field(default=1, ge=1)
-    page_size: int = Field(default=20, ge=1, le=50)
-
-    @field_validator("query")
-    @classmethod
-    def strip_query(cls, value: str) -> str:
-        cleaned = value.strip()
-        if not cleaned:
-            raise ValueError("Kata kunci pencarian tidak boleh kosong.")
-        return cleaned
-
-
-class LexicalSearchHit(BaseModel):
-    id: int
-    surah_number: int
-    surah_name_arabic: str
-    surah_name_latin: str
-    surah_meaning_id: str
-    verse_number: int
-    arabic_text: str
-    translation_id: str
-    match_mode: SearchMode
-
-
-class LexicalSearchResponse(BaseModel):
-    query: str
-    mode: SearchMode
-    surah_filter: int | None
-    page: int
-    page_size: int
-    total: int
-    total_pages: int
-    duration_ms: float
-    matched_terms: list[str]
-    regex_pattern: str | None = None
-    items: list[LexicalSearchHit]
+SemanticModelType = Literal["word2vec", "fasttext", "glove", "multiview"]
+ComboType = Literal["w2v_ft", "w2v_glove", "ft_glove", "multiview3"]
 
 
 class SemanticModelInfo(BaseModel):
@@ -72,7 +29,7 @@ class PublicSearchDefaults(BaseModel):
     threshold_word2vec: float
     threshold_fasttext: float
     threshold_glove: float
-    threshold_ensemble: float
+    threshold_multiview: float
     use_adaptive_threshold: bool
     combo_default: ComboType
     combo_weight_w2v: float
@@ -83,8 +40,6 @@ class PublicSearchDefaults(BaseModel):
     combo_use_voting_filter: bool
     default_page_size: int
     max_page_size: int
-    max_regex_length: int
-    max_regex_scan_seconds: float
 
 
 class IndividualScores(BaseModel):

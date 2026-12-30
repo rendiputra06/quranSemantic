@@ -7,7 +7,6 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import text
 from sqlalchemy.orm import sessionmaker
 
 # Ensure test environment settings before importing app
@@ -20,7 +19,7 @@ from app.core.rate_limit import rate_limit_store  # noqa: E402
 from app.core.security import hash_password  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models.quran import Surah, Verse  # noqa: E402
-from app.repositories import quran_repo, user_repo  # noqa: E402
+from app.repositories import user_repo  # noqa: E402
 
 
 @pytest.fixture()
@@ -28,20 +27,6 @@ def test_db_session_factory(tmp_path: Path):
     db_file = tmp_path / "test_semantic.db"
     engine = create_db_engine(f"sqlite:///{db_file}")
     Base.metadata.create_all(bind=engine)
-    with engine.begin() as conn:
-        conn.execute(
-            text(
-                """
-                CREATE VIRTUAL TABLE IF NOT EXISTS verses_fts USING fts5(
-                    translation_id,
-                    arabic_text,
-                    content='verses',
-                    content_rowid='id',
-                    tokenize='unicode61 remove_diacritics 2'
-                );
-                """
-            )
-        )
 
     TestingSession = sessionmaker(
         bind=engine, autoflush=False, autocommit=False, expire_on_commit=False
@@ -101,7 +86,6 @@ def test_db_session_factory(tmp_path: Path):
             ]
         )
         db.commit()
-        quran_repo.rebuild_fts_index(db)
 
         user_repo.create_user(
             db,

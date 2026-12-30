@@ -24,7 +24,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { apiFetch, ApiError } from "@/lib/api";
 import type {
   BaseModelType,
-  EnsembleAggregation,
+  MultiViewAggregation,
   NeighborsResponse,
   PlaygroundSimulateResponse,
   VectorSummary,
@@ -64,10 +64,10 @@ function parseRefs(raw: string): Set<string> {
 }
 
 export function PipelineSimulatorClient() {
-  const [mode, setMode] = useState<"single" | "ensemble">("single");
+  const [mode, setMode] = useState<"single" | "multiview">("single");
   const [singleModel, setSingleModel] = useState<BaseModelType>("word2vec");
   const [aggregation, setAggregation] =
-    useState<EnsembleAggregation>("score_fusion");
+    useState<MultiViewAggregation>("score_fusion");
   const [query, setQuery] = useState("kesabaran menghadapi cobaan");
   const [tokenWeights, setTokenWeights] = useState<Record<string, number>>({});
   const [modelWeights, setModelWeights] = useState({
@@ -100,16 +100,16 @@ export function PipelineSimulatorClient() {
     verse: number;
   } | null>(null);
 
-  const activeModelId = mode === "ensemble" ? "ensemble" : singleModel;
+  const activeModelId = mode === "multiview" ? "multiview" : singleModel;
 
   const runSimulation = useCallback(
     async (overrides?: {
       q?: string;
-      m?: "single" | "ensemble";
+      m?: "single" | "multiview";
       sm?: BaseModelType;
       tw?: Record<string, number>;
       mw?: { word2vec: number; fasttext: number; glove: number };
-      agg?: EnsembleAggregation;
+      agg?: MultiViewAggregation;
     }) => {
       const q = (overrides?.q ?? query).trim();
       if (!q) {
@@ -118,7 +118,7 @@ export function PipelineSimulatorClient() {
       }
       const nextMode = overrides?.m ?? mode;
       const nextSingle = overrides?.sm ?? singleModel;
-      const nextModelId = nextMode === "ensemble" ? "ensemble" : nextSingle;
+      const nextModelId = nextMode === "multiview" ? "multiview" : nextSingle;
 
       setLoading(true);
       setError(null);
@@ -223,7 +223,7 @@ export function PipelineSimulatorClient() {
                 Pipeline Simulator
               </h1>
               <p className="text-xs text-[var(--text-muted)]">
-                Simulasikan alur pencarian semantik Single Model maupun Ensemble
+                Simulasikan alur pencarian semantik Single Model maupun Multi-View
                 3 Model secara interaktif.
               </p>
             </div>
@@ -244,16 +244,16 @@ export function PipelineSimulatorClient() {
             </button>
             <button
               type="button"
-              onClick={() => setMode("ensemble")}
+              onClick={() => setMode("multiview")}
               className={cn(
                 "inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer",
-                mode === "ensemble"
+                mode === "multiview"
                   ? "bg-[var(--primary)] text-white"
                   : "text-[var(--text-muted)] hover:text-[var(--text)]"
               )}
             >
               <Layers className="h-3.5 w-3.5" />
-              Ensemble 3 Model
+              Multi-View 3 Model
             </button>
           </div>
         </CardHeader>
@@ -313,7 +313,7 @@ export function PipelineSimulatorClient() {
                   id="pg-agg"
                   value={aggregation}
                   onChange={(e) =>
-                    setAggregation(e.target.value as EnsembleAggregation)
+                    setAggregation(e.target.value as MultiViewAggregation)
                   }
                 >
                   <option value="score_fusion">Score Fusion (+ Voting)</option>
@@ -362,7 +362,7 @@ export function PipelineSimulatorClient() {
             </div>
           </form>
 
-          {mode === "ensemble" && (
+          {mode === "multiview" && (
             <div className="grid gap-4 rounded-xl border border-[var(--border)] bg-[var(--bg)]/70 p-3.5 sm:grid-cols-4">
               {(["word2vec", "fasttext", "glove"] as const).map((mid) => (
                 <div key={mid}>
@@ -660,7 +660,7 @@ export function PipelineSimulatorClient() {
             ) : activeStep === 4 ? (
               <div className="space-y-4">
                 <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-4 font-mono text-xs text-[var(--text)]">
-                  {simData.model === "ensemble" ? (
+                  {simData.model === "multiview" ? (
                     <>
                       <p className="font-semibold text-[var(--primary)]">
                         Strategi: {simData.aggregation_method}
@@ -730,7 +730,7 @@ export function PipelineSimulatorClient() {
                         <th className="px-3 py-2">#</th>
                         <th className="px-3 py-2">Ayat</th>
                         <th className="px-3 py-2 text-right">Skor</th>
-                        {simData.model === "ensemble" && (
+                        {simData.model === "multiview" && (
                           <>
                             <th className="px-3 py-2 text-right">W2V</th>
                             <th className="px-3 py-2 text-right">FT</th>
@@ -751,7 +751,7 @@ export function PipelineSimulatorClient() {
                           <td className="px-3 py-2 text-right font-semibold text-[var(--primary)]">
                             {r.similarity.toFixed(4)}
                           </td>
-                          {simData.model === "ensemble" && (
+                          {simData.model === "multiview" && (
                             <>
                               <td className="px-3 py-2 text-right">
                                 {r.individual_scores?.word2vec?.toFixed(3) ?? "-"}

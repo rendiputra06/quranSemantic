@@ -108,7 +108,7 @@ def test_list_semantic_models(semantic_client: TestClient) -> None:
     assert res.status_code == 200
     models = res.json()["data"]
     ids = {m["id"] for m in models}
-    assert ids == {"word2vec", "fasttext", "glove", "ensemble"}
+    assert ids == {"word2vec", "fasttext", "glove", "multiview"}
     assert all(m["ready"] is True for m in models)
 
 
@@ -124,16 +124,16 @@ def test_semantic_search_single_and_ensemble(semantic_client: TestClient) -> Non
         assert data["items"][0]["surah_number"] == 2
         assert data["items"][0]["verse_number"] == 153
 
-    # Ensemble returns individual scores
-    ens_res = semantic_client.post(
+    # Multi-View returns individual scores
+    mv_res = semantic_client.post(
         "/api/v1/search/semantic",
-        json={"query": "sabar", "model": "ensemble", "threshold": 0.3},
+        json={"query": "sabar", "model": "multiview", "threshold": 0.3},
     )
-    assert ens_res.status_code == 200
-    ens_item = ens_res.json()["data"]["items"][0]
-    assert ens_item["individual_scores"] is not None
-    assert ens_item["individual_scores"]["word2vec"] > 0.5
-    assert ens_item["model_count"] >= 2
+    assert mv_res.status_code == 200
+    mv_item = mv_res.json()["data"]["items"][0]
+    assert mv_item["individual_scores"] is not None
+    assert mv_item["individual_scores"]["word2vec"] > 0.5
+    assert mv_item["model_count"] >= 2
 
 
 def test_semantic_search_fasttext_handles_oov_morphological_variant(semantic_client: TestClient) -> None:
@@ -182,8 +182,8 @@ def test_semantic_search_surah_filter_adaptive_and_rejects_extra_fields(
     assert bad_size.status_code == 422
 
 
-def test_combination_search_dual_and_ensemble3(semantic_client: TestClient) -> None:
-    for combo in ("w2v_ft", "w2v_glove", "ft_glove", "ensemble3"):
+def test_combination_search_dual_and_multiview3(semantic_client: TestClient) -> None:
+    for combo in ("w2v_ft", "w2v_glove", "ft_glove", "multiview3"):
         res = semantic_client.post(
             "/api/v1/search/combination",
             json={
@@ -199,7 +199,7 @@ def test_combination_search_dual_and_ensemble3(semantic_client: TestClient) -> N
         data = res.json()["data"]
         assert data["total"] >= 1
         assert data["overlap_count"] >= 1
-        expected_summaries = 3 if combo == "ensemble3" else 2
+        expected_summaries = 3 if combo == "multiview3" else 2
         assert len(data["model_summaries"]) == expected_summaries
         assert data["items"][0]["individual_scores"] is not None
         assert data["items"][0]["surah_number"] == 2

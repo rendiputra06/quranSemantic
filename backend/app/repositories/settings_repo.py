@@ -15,7 +15,7 @@ DEFAULT_SEARCH_SETTINGS: dict[str, Any] = {
     "threshold_word2vec": 0.35,
     "threshold_fasttext": 0.35,
     "threshold_glove": 0.55,
-    "threshold_ensemble": 0.40,
+    "threshold_multiview": 0.40,
     "use_adaptive_threshold": False,
     "combo_default": "w2v_ft",
     "combo_weight_w2v": 1.0,
@@ -26,8 +26,6 @@ DEFAULT_SEARCH_SETTINGS: dict[str, Any] = {
     "combo_use_voting_filter": True,
     "default_page_size": 20,
     "max_page_size": 50,
-    "max_regex_length": 80,
-    "max_regex_scan_seconds": 1.0,
 }
 
 

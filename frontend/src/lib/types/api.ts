@@ -1,6 +1,5 @@
-export type SearchMode = "all_words" | "any_word" | "exact_phrase" | "regex";
-export type SemanticModelType = "word2vec" | "fasttext" | "glove" | "ensemble";
-export type ComboType = "w2v_ft" | "w2v_glove" | "ft_glove" | "ensemble3";
+export type SemanticModelType = "word2vec" | "fasttext" | "glove" | "multiview";
+export type ComboType = "w2v_ft" | "w2v_glove" | "ft_glove" | "multiview3";
 
 export interface ApiEnvelope<T> {
   success: boolean;
@@ -63,40 +62,6 @@ export interface VerseDetail {
   next_verse: VerseNeighbor | null;
 }
 
-export interface LexicalSearchRequest {
-  query: string;
-  mode: SearchMode;
-  surah_number?: number | null;
-  page: number;
-  page_size: number;
-}
-
-export interface LexicalSearchHit {
-  id: number;
-  surah_number: number;
-  surah_name_arabic: string;
-  surah_name_latin: string;
-  surah_meaning_id: string;
-  verse_number: number;
-  arabic_text: string;
-  translation_id: string;
-  match_mode: SearchMode;
-}
-
-export interface LexicalSearchResponse {
-  query: string;
-  mode: SearchMode;
-  surah_filter: number | null;
-  page: number;
-  page_size: number;
-  total: number;
-  total_pages: number;
-  duration_ms: number;
-  matched_terms: string[];
-  regex_pattern: string | null;
-  items: LexicalSearchHit[];
-}
-
 export interface SemanticModelInfo {
   id: SemanticModelType;
   name: string;
@@ -115,7 +80,7 @@ export interface PublicSearchDefaults {
   threshold_word2vec: number;
   threshold_fasttext: number;
   threshold_glove: number;
-  threshold_ensemble: number;
+  threshold_multiview: number;
   use_adaptive_threshold: boolean;
   combo_default: ComboType;
   combo_weight_w2v: number;
@@ -126,8 +91,6 @@ export interface PublicSearchDefaults {
   combo_use_voting_filter: boolean;
   default_page_size: number;
   max_page_size: number;
-  max_regex_length: number;
-  max_regex_scan_seconds: number;
 }
 
 export interface SearchSettings extends PublicSearchDefaults {
@@ -150,7 +113,6 @@ export interface ModelBuildJobStatus {
 }
 
 export interface ModelsOverviewResponse {
-  fts_status: FtsStatus;
   semantic_models: SemanticModelInfo[];
   build_job: ModelBuildJobStatus;
 }
@@ -180,7 +142,7 @@ export interface TestBenchResponse {
 }
 
 export type BaseModelType = "word2vec" | "fasttext" | "glove";
-export type EnsembleAggregation =
+export type MultiViewAggregation =
   | "score_fusion"
   | "rank_fusion"
   | "concatenation";
@@ -227,7 +189,7 @@ export interface PlaygroundResultItem {
 export interface PlaygroundSimulateResponse {
   query: string;
   model: SemanticModelType;
-  aggregation_method: EnsembleAggregation | null;
+  aggregation_method: MultiViewAggregation | null;
   duration_ms: number;
   preprocessing: PreprocessingTrace;
   matched_tokens: string[];
@@ -428,13 +390,6 @@ export interface CombinationSearchResponse {
   items: SemanticSearchHit[];
 }
 
-export interface FtsStatus {
-  total_verses: number;
-  indexed_verses: number;
-  total_surahs: number;
-  healthy: boolean;
-}
-
 export interface RecentSearchItem {
   id: number;
   query: string;
@@ -463,16 +418,9 @@ export interface DashboardStats {
   user_count: number;
   active_user_count: number;
   total_searches: number;
-  fts_status: FtsStatus;
   semantic_models: SemanticModelInfo[];
   recent_searches: RecentSearchItem[];
   recent_audit_logs: AuditLogItem[];
-}
-
-export interface RebuildIndexResponse {
-  indexed_verses: number;
-  total_verses: number;
-  duration_ms: number;
 }
 
 export interface AuditLogPage {
@@ -500,16 +448,7 @@ export interface UpdateUserPayload {
 
 // --- Evaluation V1 ---
 
-export type EvalMethodType =
-  | "lexical"
-  | "word2vec"
-  | "fasttext"
-  | "glove"
-  | "ensemble"
-  | "ontology_word2vec"
-  | "ontology_fasttext"
-  | "ontology_glove"
-  | "ontology_ensemble";
+export type EvalMethodType = "word2vec" | "fasttext" | "glove" | "multiview";
 
 export interface EvaluationQueryOut {
   id: number;
@@ -638,19 +577,13 @@ export interface EvaluationLogOut {
   changed_at: string;
 }
 
-// --- Evaluation V3 / V4 / V5 ---
+// --- Evaluation V2 (Multi-View) / V3 (Terpadu) / V4 (Lab Batch) ---
 
-export type EnsembleMethodMode = "weighted" | "voting" | "meta" | "all";
-export type AdvancedEvalMethodType =
-  | "lexical"
-  | "word2vec"
-  | "fasttext"
-  | "glove"
-  | "ensemble";
-export type SweepModelType = "word2vec" | "fasttext" | "glove" | "ensemble";
+export type MultiViewMethodMode = "weighted" | "voting" | "meta" | "all";
+export type SweepModelType = "word2vec" | "fasttext" | "glove" | "multiview";
 
-export interface EnsembleConfigIn {
-  method: EnsembleMethodMode;
+export interface MultiViewConfigIn {
+  method: MultiViewMethodMode;
   w2v_weight: number;
   ft_weight: number;
   glove_weight: number;
@@ -664,10 +597,10 @@ export interface EnsembleConfigIn {
 export interface EvaluationAdvancedMethodResult extends EvaluationMethodResult {
   accuracy: number;
   is_custom_override: boolean;
-  ensemble_strategy: string | null;
+  multiview_strategy: string | null;
 }
 
-export interface EnsembleAnalysisOut {
+export interface MultiViewAnalysisOut {
   best_precision_label: string;
   best_precision: number;
   best_recall_label: string;
@@ -685,7 +618,7 @@ export interface EvaluationAdvancedRunResponse {
   saved: boolean;
   is_overridden: boolean;
   summary: EvaluationRunSummary;
-  ensemble_analysis: EnsembleAnalysisOut | null;
+  multiview_analysis: MultiViewAnalysisOut | null;
   results: EvaluationAdvancedMethodResult[];
 }
 
@@ -745,5 +678,106 @@ export interface CustomRuleBulkImportResponse {
   inserted: number;
   updated: number;
   total: number;
+}
+
+// --- Model Inspector Comparison ---
+
+export interface ModelInspectRequest {
+  word: string;
+  model_left: SemanticModelType;
+  model_right: SemanticModelType;
+  top_k?: number;
+  top_verses?: number;
+}
+
+export interface ViewSegment {
+  model_id: string;
+  label: string;
+  start_dim: number;
+  end_dim: number;
+  dimension: number;
+  found: boolean;
+}
+
+export interface VectorStats {
+  dimension: number;
+  l2_norm: number;
+  min_val: number;
+  max_val: number;
+  mean_val: number;
+  std_val: number;
+  positive_count: number;
+  negative_count: number;
+  near_zero_count: number;
+}
+
+export interface InspectorSimilarWord {
+  word: string;
+  similarity: number;
+  source_models: string[];
+}
+
+export interface InspectorVerseHit {
+  id: number;
+  ref: string;
+  surah_number: number;
+  surah_name_latin: string;
+  verse_number: number;
+  translation_id: string;
+  similarity: number;
+}
+
+export type ModelMatchType = "exact" | "subword" | "phrase" | "multiview" | "oov";
+
+export interface ModelInspectSide {
+  model_id: SemanticModelType;
+  model_name: string;
+  source: string;
+  vocab_size: number;
+  ready: boolean;
+  found: boolean;
+  match_type: ModelMatchType;
+  oov_reason: string | null;
+  matched_tokens: string[];
+  oov_tokens: string[];
+  active_views: string[];
+  oov_views: string[];
+  view_segments: ViewSegment[];
+  vector: VectorSummary | null;
+  stats: VectorStats | null;
+  similar_words: InspectorSimilarWord[];
+  top_verses: InspectorVerseHit[];
+}
+
+export interface SharedNeighborItem {
+  word: string;
+  similarity_left: number;
+  similarity_right: number;
+  rank_left: number;
+  rank_right: number;
+  score_diff: number;
+}
+
+export interface ModelComparisonSummary {
+  shared_similar_words: SharedNeighborItem[];
+  left_only_words: string[];
+  right_only_words: string[];
+  neighbor_jaccard: number;
+  neighbor_overlap_count: number;
+  neighbor_union_count: number;
+  shared_verse_refs: string[];
+  verse_jaccard: number;
+  same_dimension: boolean;
+  dimension_left: number;
+  dimension_right: number;
+}
+
+export interface ModelInspectResponse {
+  word: string;
+  normalized_tokens: string[];
+  duration_ms: number;
+  left: ModelInspectSide;
+  right: ModelInspectSide;
+  comparison: ModelComparisonSummary;
 }
 

@@ -45,13 +45,13 @@ def test_playground_simulate_single_and_ensemble(pg_client: TestClient) -> None:
         assert len(data["pca_points"]) >= 3
         assert data["results"][0]["ref"] == "2:153"
 
-    # Ensemble across all 3 aggregation methods
+    # Multi-View across all 3 aggregation methods
     for agg in ("score_fusion", "rank_fusion", "concatenation"):
         res = pg_client.post(
             "/api/v1/playground/simulate",
             json={
                 "query": "sabar salat",
-                "model": "ensemble",
+                "model": "multiview",
                 "aggregation_method": agg,
                 "model_weights": {"word2vec": 1.5, "fasttext": 1.0, "glove": 0.5},
                 "limit": 10,
@@ -88,9 +88,9 @@ def test_playground_neighbors(pg_client: TestClient) -> None:
     assert len(data["neighbors"]) >= 1
     assert all(n["word"] != "sabar" for n in data["neighbors"])
 
-    ens = pg_client.get("/api/v1/playground/neighbors?word=sabar&model=ensemble")
-    assert ens.status_code == 200
-    assert len(ens.json()["data"]["neighbors"]) >= 1
+    mv = pg_client.get("/api/v1/playground/neighbors?word=sabar&model=multiview")
+    assert mv.status_code == 200
+    assert len(mv.json()["data"]["neighbors"]) >= 1
 
 
 def test_playground_indexing_simulation_and_bounds(pg_client: TestClient) -> None:
@@ -149,4 +149,93 @@ def test_playground_vector_explorer_and_dot_product_detail(
     assert len(detail["element_wise_product"]) == 4
     assert len(detail["top_contributions"]) == 4
     assert any(t["token"] == "sabar" and not t["is_oov"] for t in detail["token_details"])
+
+
+def test_playground_model_inspector_comparison(pg_client: TestClient) -> None:
+    # 1. Compare two base models on an in-vocab word
+    res = pg_client.post(
+        "/api/v1/playground/inspect",
+        json={
+            "word": "sabar",
+            "model_left": "word2vec",
+            "model_right": "fasttext",
+            "top_k": 10,
+            "top_verses": 5,
+        },
+    )
+    assert res.status_code == 200, res.text
+    data = res.json()["data"]
+    assert data["word"] == "sabar"
+    assert data["left"]["found"] is True
+    assert data["right"]["found"] is True
+    assert data["left"]["stats"]["dimension"] == 4
+    assert abs(data["left"]["stats"]["l2_norm"] - 1.0) < 1e-3
+    assert len(data["left"]["similar_words"]) >= 1
+    assert len(data["left"]["top_verses"]) >= 1
+    assert any(v["ref"] == "2:153" for v in data["left"]["top_verses"])
+    assert 0.0 <= data["comparison"]["neighbor_jaccard"] <= 1.0
+    assert 0.0 <= data["comparison"]["verse_jaccard"] <= 1.0
+    assert data["comparison"]["same_dimension"] is True
+
+    # 2. Compare base model vs Multi-View (concatenated 4+4+4=12 dims)
+    mv = pg_client.post(
+        "/api/v1/playground/inspect",
+        json={
+            "word": "sabar",
+            "model_left": "word2vec",
+            "model_right": "multiview",
+            "top_k": 10,
+            "top_verses": 5,
+        },
+    )
+    assert mv.status_code == 200, mv.text
+    mv_data = mv.json()["data"]
+    assert mv_data["right"]["match_type"] == "multiview"
+    assert len(mv_data["right"]["view_segments"]) == 3
+    assert mv_data["right"]["stats"]["dimension"] == 12
+    assert mv_data["comparison"]["same_dimension"] is False
+    assert all(
+        len(w["source_models"]) >= 1 for w in mv_data["right"]["similar_words"]
+    )
+
+    # 3. Graceful OOV handling (must return 200, not crash/404)
+    oov = pg_client.post(
+        "/api/v1/playground/inspect",
+        json={
+            "word": "xyzqwert",
+            "model_left": "word2vec",
+            "model_right": "glove",
+        },
+    )
+    assert oov.status_code == 200, oov.text
+    oov_data = oov.json()["data"]
+    assert oov_data["left"]["found"] is False
+    assert oov_data["left"]["match_type"] == "oov"
+    assert oov_data["left"]["oov_reason"]
+    assert oov_data["right"]["found"] is False
+    assert oov_data["right"]["match_type"] == "oov"
+    assert oov_data["right"]["oov_reason"]
+
+    # 4. Strict validation (extra field, oversized top_k, blank word)
+    assert (
+        pg_client.post(
+            "/api/v1/playground/inspect",
+            json={"word": "sabar", "extra_field": "nope"},
+        ).status_code
+        == 422
+    )
+    assert (
+        pg_client.post(
+            "/api/v1/playground/inspect",
+            json={"word": "sabar", "top_k": 100},
+        ).status_code
+        == 422
+    )
+    assert (
+        pg_client.post(
+            "/api/v1/playground/inspect",
+            json={"word": "   "},
+        ).status_code
+        == 422
+    )
 

@@ -19,7 +19,7 @@ import { Input, Select } from "@/components/ui/Input";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { SemanticVerseCard } from "@/components/search/SemanticVerseCard";
 import { VerseDetailDrawer } from "@/components/search/VerseDetailDrawer";
-import type { ArabicSize } from "@/components/search/VerseResultCard";
+import type { ArabicSize } from "@/components/search/SemanticVerseCard";
 import { apiFetch, ApiError } from "@/lib/api";
 import { exportResultsAsCsv, exportResultsAsJson } from "@/lib/export";
 import type {
@@ -43,7 +43,7 @@ const MODEL_FALLBACKS: Array<{ id: SemanticModelType; label: string }> = [
   { id: "word2vec", label: "Word2Vec" },
   { id: "fasttext", label: "FastText" },
   { id: "glove", label: "GloVe" },
-  { id: "ensemble", label: "Ensemble (3 Model)" },
+  { id: "multiview", label: "Multi-View (3 Model)" },
 ];
 
 export function SemanticSearchClient() {
@@ -89,7 +89,7 @@ export function SemanticSearchClient() {
         setUseAdaptive(d.use_adaptive_threshold);
         const urlModel = searchParams.get("model") as SemanticModelType | null;
         const chosenModel: SemanticModelType =
-          urlModel && ["word2vec", "fasttext", "glove", "ensemble"].includes(urlModel)
+          urlModel && ["word2vec", "fasttext", "glove", "multiview"].includes(urlModel)
             ? urlModel
             : d.default_semantic_model;
         if (!urlModel) setModel(chosenModel);
@@ -97,7 +97,7 @@ export function SemanticSearchClient() {
           word2vec: d.threshold_word2vec,
           fasttext: d.threshold_fasttext,
           glove: d.threshold_glove,
-          ensemble: d.threshold_ensemble,
+          multiview: d.threshold_multiview,
         };
         setThreshold(thresMap[chosenModel]);
       }
@@ -167,7 +167,7 @@ export function SemanticSearchClient() {
 
     const validModel: SemanticModelType =
       initialModel &&
-      ["word2vec", "fasttext", "glove", "ensemble"].includes(initialModel)
+      ["word2vec", "fasttext", "glove", "multiview"].includes(initialModel)
         ? initialModel
         : "word2vec";
 
@@ -317,7 +317,7 @@ export function SemanticSearchClient() {
                         word2vec: defaults.threshold_word2vec,
                         fasttext: defaults.threshold_fasttext,
                         glove: defaults.threshold_glove,
-                        ensemble: defaults.threshold_ensemble,
+                        multiview: defaults.threshold_multiview,
                       };
                       setThreshold(thresMap[item.id]);
                     }
@@ -453,7 +453,7 @@ export function SemanticSearchClient() {
             </div>
           </div>
 
-          {/* Concept Examples + Ensemble detail toggle */}
+          {/* Concept Examples + Multi-View detail toggle */}
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[var(--text-muted)]">Contoh konsep:</span>
@@ -480,7 +480,7 @@ export function SemanticSearchClient() {
               ))}
             </div>
 
-            {model === "ensemble" && (
+            {model === "multiview" && (
               <label className="flex items-center gap-2 text-[var(--text-muted)] cursor-pointer">
                 <input
                   type="checkbox"
@@ -583,7 +583,7 @@ export function SemanticSearchClient() {
                   key={hit.id}
                   hit={hit}
                   arabicSize={arabicSize}
-                  showDetails={result.model === "ensemble" && showDetails}
+                  showDetails={result.model === "multiview" && showDetails}
                   onOpenDetail={(surah, verse) =>
                     setDrawerTarget({ surah, verse })
                   }

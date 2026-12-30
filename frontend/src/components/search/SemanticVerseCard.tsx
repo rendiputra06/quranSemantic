@@ -5,9 +5,10 @@ import { BookOpen, Check, Copy } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
-import { type ArabicSize } from "@/components/search/VerseResultCard";
 import type { SemanticSearchHit } from "@/lib/types/api";
 import { cn } from "@/lib/utils";
+
+export type ArabicSize = "sm" | "md" | "lg";
 
 const arabicSizeClasses: Record<ArabicSize, string> = {
   sm: "text-2xl leading-[2.4]",

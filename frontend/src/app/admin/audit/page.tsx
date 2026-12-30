@@ -20,7 +20,6 @@ const ACTION_FILTERS = [
   { value: "user.created", label: "User Dibuat" },
   { value: "user.updated", label: "User Diperbarui" },
   { value: "user.deleted", label: "User Dihapus" },
-  { value: "lexical.rebuild_index", label: "Rebuild Indeks FTS5" },
   { value: "semantic.reload_models", label: "Reload Model .npz" },
   { value: "semantic.rebuild.started", label: "Rebuild Model Dimulai" },
   { value: "semantic.rebuild.completed", label: "Rebuild Model Selesai" },

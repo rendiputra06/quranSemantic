@@ -691,7 +691,7 @@ def run_evaluation_advanced(
             target_id=str(query_id),
             details={
                 "query_text": data.query_text,
-                "ensemble_method": payload.ensemble_config.method,
+                "multiview_method": payload.multiview_config.method,
                 "apply_custom_override": payload.apply_custom_override,
                 "is_overridden": data.is_overridden,
                 "best_method": data.summary.best_method,

@@ -19,7 +19,7 @@ export function BrandLogo({
         </span>
         {showSubtitle && (
           <span className="mt-1 text-[11px] font-medium text-[var(--text-muted)]">
-            Pencarian Leksikal &amp; Semantik
+            Pencarian Semantik &amp; Multi-View
           </span>
         )}
       </span>

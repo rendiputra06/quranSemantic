@@ -26,7 +26,7 @@ _COMBO_LABELS: dict[str, str] = {
     "w2v_ft": "Word2Vec + FastText",
     "w2v_glove": "Word2Vec + GloVe",
     "ft_glove": "FastText + GloVe",
-    "ensemble3": "Ensemble (3 Model)",
+    "multiview3": "Multi-View (3 Model)",
 }
 
 
@@ -37,10 +37,10 @@ def get_available_models() -> list[SemanticModelInfo]:
     first_ready = next((s for s in base_statuses if s["ready"]), None)
     infos.append(
         SemanticModelInfo(
-            id="ensemble",
-            name="Ensemble (3 Model)",
+            id="multiview",
+            name="Multi-View (3 Model)",
             description="Gabungan Word2Vec, FastText, dan GloVe dengan skor rata-rata berbobot dan bonus voting.",
-            source="ensemble",
+            source="multiview",
             ready=all_ready,
             dimension=first_ready["dimension"] if first_ready else 0,
             vocab_size=sum(s["vocab_size"] for s in base_statuses),
@@ -134,7 +134,7 @@ def execute_semantic_search(
     )
     adaptive = payload.threshold is None
 
-    if payload.model == "ensemble":
+    if payload.model == "multiview":
         per_model_scores: dict[str, dict[int, float]] = {}
         matched_set: dict[str, None] = {}
         oov_set: dict[str, None] = {}
@@ -324,7 +324,7 @@ def execute_combination_search(
     for fmap in filtered_maps.values():
         all_candidate_ids.update(fmap.keys())
 
-    is_dual = payload.combo != "ensemble3"
+    is_dual = payload.combo != "multiview3"
     merged: list[tuple[int, float, IndividualScores | None, int]] = []
     overlap_count = 0
 

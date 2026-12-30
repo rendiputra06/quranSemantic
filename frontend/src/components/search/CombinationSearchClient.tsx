@@ -56,8 +56,8 @@ const COMBO_OPTIONS: Array<{
     modelB: "GloVe",
   },
   {
-    id: "ensemble3",
-    label: "Ensemble (3 Model)",
+    id: "multiview3",
+    label: "Multi-View (3 Model)",
     modelA: "Word2Vec",
     modelB: "FastText",
   },
@@ -121,7 +121,7 @@ export function CombinationSearchClient() {
         setMaxPageSize(d.max_page_size);
         setPageSize(Math.min(d.default_page_size, d.max_page_size));
         setUseAdaptive(d.use_adaptive_threshold);
-        setThreshold(d.threshold_ensemble);
+        setThreshold(d.threshold_multiview);
         if (!searchParams.get("combo")) setCombo(d.combo_default);
         setW2vWeight(d.combo_weight_w2v);
         setFtWeight(d.combo_weight_ft);
@@ -219,7 +219,7 @@ export function CombinationSearchClient() {
 
     const validCombo: ComboType =
       initialCombo &&
-      ["w2v_ft", "w2v_glove", "ft_glove", "ensemble3"].includes(initialCombo)
+      ["w2v_ft", "w2v_glove", "ft_glove", "multiview3"].includes(initialCombo)
         ? initialCombo
         : "w2v_ft";
 
@@ -273,7 +273,7 @@ export function CombinationSearchClient() {
   }
 
   const activeCombo = COMBO_OPTIONS.find((c) => c.id === combo) || COMBO_OPTIONS[0];
-  const isEnsemble3 = combo === "ensemble3";
+  const isMultiView3 = combo === "multiview3";
 
   return (
     <div className="space-y-6">
@@ -491,7 +491,7 @@ export function CombinationSearchClient() {
                 </div>
               </div>
 
-              {isEnsemble3 ? (
+              {isMultiView3 ? (
                 <div className="grid gap-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:grid-cols-2 lg:grid-cols-4">
                   <label className="flex items-center gap-2 text-xs font-medium text-[var(--text)] cursor-pointer">
                     <input

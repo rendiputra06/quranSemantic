@@ -8,38 +8,31 @@ import {
   FlaskConical,
   GitCompareArrows,
   ShieldCheck,
-  SlidersHorizontal,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const TABS = [
   {
     href: "/evaluation",
-    label: "V1 Lengkap",
+    label: "V1 Dasar",
     icon: ClipboardCheck,
     exact: true,
   },
   {
     href: "/evaluation/v2",
-    label: "V2 Tanpa Ontologi",
-    icon: SlidersHorizontal,
-    exact: false,
-  },
-  {
-    href: "/evaluation/v3",
-    label: "V3 Ensemble",
+    label: "V2 Multi-View",
     icon: GitCompareArrows,
     exact: false,
   },
   {
-    href: "/evaluation/v4",
-    label: "V4 Terpadu",
+    href: "/evaluation/v3",
+    label: "V3 Terpadu",
     icon: ShieldCheck,
     exact: false,
   },
   {
-    href: "/evaluation/v5",
-    label: "V5 Lab Batch",
+    href: "/evaluation/v4",
+    label: "V4 Lab Batch",
     icon: FlaskConical,
     exact: false,
   },

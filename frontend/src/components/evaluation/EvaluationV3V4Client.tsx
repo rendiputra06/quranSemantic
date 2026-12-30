@@ -43,13 +43,12 @@ import { useToast } from "@/components/ui/Toast";
 import { ApiError, apiFetch } from "@/lib/api";
 import { exportResultsAsCsv, exportResultsAsJson } from "@/lib/export";
 import type {
-  AdvancedEvalMethodType,
-  CustomRuleOut,
-  EnsembleMethodMode,
+  EvalMethodType,
   EvaluationAdvancedMethodResult,
   EvaluationAdvancedRunResponse,
   EvaluationMethodResult,
   EvaluationQueryOut,
+  MultiViewMethodMode,
   PublicSearchDefaults,
   RelevantVersesPageOut,
   SweepModelType,
@@ -70,7 +69,7 @@ const QUICK_PRESETS = [
     w2v_threshold: 0.4,
     ft_threshold: 0.4,
     glove_threshold: 0.5,
-    ensemble_threshold: 0.45,
+    multiview_threshold: 0.45,
     voting_bonus: 0.05,
     use_voting_filter: false,
   },
@@ -83,7 +82,7 @@ const QUICK_PRESETS = [
     w2v_threshold: 0.6,
     ft_threshold: 0.6,
     glove_threshold: 0.6,
-    ensemble_threshold: 0.6,
+    multiview_threshold: 0.6,
     voting_bonus: 0.05,
     use_voting_filter: true,
   },
@@ -96,7 +95,7 @@ const QUICK_PRESETS = [
     w2v_threshold: 0.35,
     ft_threshold: 0.35,
     glove_threshold: 0.4,
-    ensemble_threshold: 0.35,
+    multiview_threshold: 0.35,
     voting_bonus: 0.08,
     use_voting_filter: false,
   },
@@ -109,7 +108,7 @@ const QUICK_PRESETS = [
     w2v_threshold: 0.65,
     ft_threshold: 0.65,
     glove_threshold: 0.65,
-    ensemble_threshold: 0.65,
+    multiview_threshold: 0.65,
     voting_bonus: 0.05,
     use_voting_filter: true,
   },
@@ -122,7 +121,7 @@ const QUICK_PRESETS = [
     w2v_threshold: 0.3,
     ft_threshold: 0.3,
     glove_threshold: 0.35,
-    ensemble_threshold: 0.3,
+    multiview_threshold: 0.3,
     voting_bonus: 0.1,
     use_voting_filter: false,
   },
@@ -137,8 +136,8 @@ function weightImpactLabel(w: number): string {
   return "High";
 }
 
-export function EvaluationV3V4Client({ mode }: { mode: "v3" | "v4" }) {
-  const isV4 = mode === "v4";
+export function EvaluationV3V4Client({ mode }: { mode: "v2" | "v3" }) {
+  const isV3 = mode === "v3";
   const { toast } = useToast();
 
   const [user, setUser] = useState<UserPublic | null>(null);
@@ -154,11 +153,11 @@ export function EvaluationV3V4Client({ mode }: { mode: "v3" | "v4" }) {
   const [relevantRefs, setRelevantRefs] = useState<string[]>([]);
   const [relevantTotal, setRelevantTotal] = useState(0);
   const [customRuleCount, setCustomRuleCount] = useState(0);
-  const [applyCustomOverride, setApplyCustomOverride] = useState(isV4);
+  const [applyCustomOverride, setApplyCustomOverride] = useState(isV3);
 
-  // Ensemble Config
+  // Multi-View Config
   const [activePreset, setActivePreset] = useState("balanced");
-  const [strategy, setStrategy] = useState<EnsembleMethodMode>("all");
+  const [strategy, setStrategy] = useState<MultiViewMethodMode>("all");
   const [w2vWeight, setW2vWeight] = useState(1.0);
   const [ftWeight, setFtWeight] = useState(1.0);
   const [gloveWeight, setGloveWeight] = useState(1.0);
@@ -169,12 +168,11 @@ export function EvaluationV3V4Client({ mode }: { mode: "v3" | "v4" }) {
   const [votingBonus, setVotingBonus] = useState(0.05);
   const [useVotingFilter, setUseVotingFilter] = useState(false);
   const [resultLimit, setResultLimit] = useState(0);
-  const [selectedMethods, setSelectedMethods] = useState<AdvancedEvalMethodType[]>([
-    "lexical",
+  const [selectedMethods, setSelectedMethods] = useState<EvalMethodType[]>([
     "word2vec",
     "fasttext",
     "glove",
-    "ensemble",
+    "multiview",
   ]);
 
   // Run & Views
@@ -184,7 +182,7 @@ export function EvaluationV3V4Client({ mode }: { mode: "v3" | "v4" }) {
   const [viewTab, setViewTab] = useState<ResultViewTab>("table");
 
   // Threshold Sweep
-  const [sweepModel, setSweepModel] = useState<SweepModelType>("ensemble");
+  const [sweepModel, setSweepModel] = useState<SweepModelType>("multiview");
   const [sweeping, setSweeping] = useState(false);
   const [sweepData, setSweepData] = useState<ThresholdSweepResponse | null>(null);
 
@@ -225,16 +223,16 @@ export function EvaluationV3V4Client({ mode }: { mode: "v3" | "v4" }) {
 
   const loadCustomRuleCount = useCallback(
     async (topic?: string) => {
-      if (!isV4) return;
+      if (!isV3) return;
       try {
         const qs = topic ? `?topic=${encodeURIComponent(topic)}` : "";
-        const res = await apiFetch<CustomRuleOut[]>(`/evaluation/custom-rules${qs}`);
+        const res = await apiFetch<Array<{ id: number }>>(`/evaluation/custom-rules${qs}`);
         setCustomRuleCount(res.data.length);
       } catch {
         setCustomRuleCount(0);
       }
     },
-    [isV4]
+    [isV3]
   );
 
   const loadRelevant = useCallback(async (queryId: number) => {
@@ -261,7 +259,7 @@ export function EvaluationV3V4Client({ mode }: { mode: "v3" | "v4" }) {
         setW2vTh(d.threshold_word2vec);
         setFtTh(d.threshold_fasttext);
         setGloveTh(d.threshold_glove);
-        setEnsTh(d.threshold_ensemble);
+        setEnsTh(d.threshold_multiview);
       })
       .catch(() => {});
 
@@ -281,10 +279,10 @@ export function EvaluationV3V4Client({ mode }: { mode: "v3" | "v4" }) {
   }, [selectedId, loadRelevant]);
 
   useEffect(() => {
-    if (isV4) {
+    if (isV3) {
       loadCustomRuleCount(selectedQuery?.text);
     }
-  }, [isV4, selectedQuery?.text, loadCustomRuleCount]);
+  }, [isV3, selectedQuery?.text, loadCustomRuleCount]);
 
   function applyPreset(presetId: string) {
     const p = QUICK_PRESETS.find((x) => x.id === presetId);
@@ -296,7 +294,7 @@ export function EvaluationV3V4Client({ mode }: { mode: "v3" | "v4" }) {
     setW2vTh(p.w2v_threshold);
     setFtTh(p.ft_threshold);
     setGloveTh(p.glove_threshold);
-    setEnsTh(p.ensemble_threshold);
+    setEnsTh(p.multiview_threshold);
     setVotingBonus(p.voting_bonus);
     setUseVotingFilter(p.use_voting_filter);
   }
@@ -344,9 +342,9 @@ export function EvaluationV3V4Client({ mode }: { mode: "v3" | "v4" }) {
               word2vec: w2vTh,
               fasttext: ftTh,
               glove: gloveTh,
-              ensemble: ensTh,
+              multiview: ensTh,
             },
-            ensemble_config: {
+            multiview_config: {
               method: strategy,
               w2v_weight: w2vWeight,
               ft_weight: ftWeight,
@@ -358,7 +356,7 @@ export function EvaluationV3V4Client({ mode }: { mode: "v3" | "v4" }) {
               use_voting_filter: useVotingFilter,
             },
             save_results: isAdmin,
-            apply_custom_override: isV4 && applyCustomOverride,
+            apply_custom_override: isV3 && applyCustomOverride,
           }),
         }
       );
@@ -434,7 +432,7 @@ export function EvaluationV3V4Client({ mode }: { mode: "v3" | "v4" }) {
         r.error ? "-" : r.accuracy.toFixed(4),
         r.error ? "-" : r.exec_time_ms.toFixed(2),
         r.error ? "-" : r.total_found,
-        r.is_custom_override ? "Baseline V4" : "Live",
+        r.is_custom_override ? "Baseline V3" : "Live",
       ])
     );
   }
@@ -459,11 +457,11 @@ export function EvaluationV3V4Client({ mode }: { mode: "v3" | "v4" }) {
       }));
   }, [runResult]);
 
-  const ensembleRows = useMemo(
+  const multiviewRows = useMemo(
     () =>
       runResult
         ? runResult.results.filter(
-            (r) => r.method.startsWith("ensemble") && !r.error
+            (r) => r.method.startsWith("multiview") && !r.error
           )
         : [],
     [runResult]
@@ -474,14 +472,14 @@ export function EvaluationV3V4Client({ mode }: { mode: "v3" | "v4" }) {
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-[var(--text)]">
-            {isV4
-              ? "Evaluasi Pencarian — Versi 4 (Terpadu)"
-              : "Evaluasi Pencarian — Versi 3 (Ensemble Lanjutan)"}
+            {isV3
+              ? "Evaluasi Pencarian — Versi 3 (Terpadu)"
+              : "Evaluasi Pencarian — Versi 2 (Multi-View Lanjutan)"}
           </h1>
           <p className="mt-1 text-sm text-[var(--text-muted)]">
-            {isV4
+            {isV3
               ? "Evaluasi live dengan integrasi transparan aturan baseline terverifikasi (CSV/manual) per kombinasi topik & threshold."
-              : "Atur bobot model, strategi ensemble (Weighted, Voting, Meta), quick presets, grafik SVG, dan analisis sensitivitas threshold."}
+              : "Atur bobot model, strategi Multi-View (Weighted, Voting, Meta), quick presets, grafik SVG, dan analisis sensitivitas threshold."}
           </p>
         </div>
         {!isAdmin && (
@@ -495,8 +493,8 @@ export function EvaluationV3V4Client({ mode }: { mode: "v3" | "v4" }) {
         )}
       </div>
 
-      {/* V4 Baseline Banner */}
-      {isV4 && (
+      {/* V3 Baseline Banner */}
+      {isV3 && (
         <Card className="border-emerald-200 bg-emerald-50/40 dark:border-emerald-800/60 dark:bg-emerald-950/20">
           <CardContent className="flex flex-wrap items-center justify-between gap-3 py-3.5">
             <div className="flex flex-wrap items-center gap-3">
@@ -678,14 +676,14 @@ export function EvaluationV3V4Client({ mode }: { mode: "v3" | "v4" }) {
             </Card>
           )}
 
-          {/* Advanced Ensemble Config */}
+          {/* Advanced Multi-View Config */}
           {selectedQuery && (
             <Card>
               <CardHeader>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--text)]">
                     <SlidersHorizontal className="h-4 w-4 text-[var(--primary)]" />
-                    Pengaturan Ensemble Lanjutan
+                    Pengaturan Multi-View Lanjutan
                   </h2>
                   <div className="flex flex-wrap gap-1.5">
                     {QUICK_PRESETS.map((p) => (
@@ -714,20 +712,20 @@ export function EvaluationV3V4Client({ mode }: { mode: "v3" | "v4" }) {
                       htmlFor="adv-strategy"
                       className="mb-1 block text-xs font-medium text-[var(--text)]"
                     >
-                      Strategi Ensemble
+                      Strategi Multi-View
                     </label>
                     <select
                       id="adv-strategy"
                       value={strategy}
                       onChange={(e) =>
-                        setStrategy(e.target.value as EnsembleMethodMode)
+                        setStrategy(e.target.value as MultiViewMethodMode)
                       }
                       className="h-9 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs text-[var(--text)] focus:border-[var(--primary)] focus:outline-none"
                     >
                       <option value="all">Semua (Perbandingan 3 Strategi)</option>
                       <option value="weighted">Weighted Averaging</option>
                       <option value="voting">Voting (≥2 Model)</option>
-                      <option value="meta">Meta-Ensemble (Skor + Rank)</option>
+                      <option value="meta">Meta Multi-View (Skor + Rank)</option>
                     </select>
                   </div>
                   <div>
@@ -809,7 +807,7 @@ export function EvaluationV3V4Client({ mode }: { mode: "v3" | "v4" }) {
                       ["Th Word2Vec", w2vTh, setW2vTh],
                       ["Th FastText", ftTh, setFtTh],
                       ["Th GloVe", gloveTh, setGloveTh],
-                      ["Th Ensemble", ensTh, setEnsTh],
+                      ["Th Multi-View", ensTh, setEnsTh],
                     ] as const
                   ).map(([lbl, val, setter]) => (
                     <div key={lbl} className="space-y-1">
@@ -839,11 +837,10 @@ export function EvaluationV3V4Client({ mode }: { mode: "v3" | "v4" }) {
                 <div className="flex flex-wrap items-center gap-4 border-t border-[var(--border)] pt-4">
                   {(
                     [
-                      ["lexical", "Leksikal"],
                       ["word2vec", "Word2Vec"],
                       ["fasttext", "FastText"],
                       ["glove", "GloVe"],
-                      ["ensemble", "Ensemble"],
+                      ["multiview", "Multi-View"],
                     ] as const
                   ).map(([id, lbl]) => (
                     <label
@@ -879,7 +876,7 @@ export function EvaluationV3V4Client({ mode }: { mode: "v3" | "v4" }) {
                       aria-label="Model untuk sweep threshold"
                       className="h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 text-xs text-[var(--text)]"
                     >
-                      <option value="ensemble">Sweep: Ensemble</option>
+                      <option value="multiview">Sweep: Multi-View</option>
                       <option value="word2vec">Sweep: Word2Vec</option>
                       <option value="fasttext">Sweep: FastText</option>
                       <option value="glove">Sweep: GloVe</option>
@@ -927,7 +924,7 @@ export function EvaluationV3V4Client({ mode }: { mode: "v3" | "v4" }) {
                       [
                         ["table", "Tabel", Table2],
                         ["chart", "Grafik", BarChart3],
-                        ["compare", "Perbandingan Ensemble", GitCompareArrows],
+                        ["compare", "Perbandingan Multi-View", GitCompareArrows],
                         ["sweep", "Sensitivitas", Activity],
                       ] as const
                     ).map(([id, lbl, Icon]) => (
@@ -951,7 +948,7 @@ export function EvaluationV3V4Client({ mode }: { mode: "v3" | "v4" }) {
                   {runResult && (
                     <div className="flex items-center gap-2">
                       {runResult.is_overridden && (
-                        <Badge variant="amber">Baseline V4 Aktif</Badge>
+                        <Badge variant="amber">Baseline V3 Aktif</Badge>
                       )}
                       <Button
                         type="button"
@@ -1104,7 +1101,7 @@ export function EvaluationV3V4Client({ mode }: { mode: "v3" | "v4" }) {
 
                 {viewTab === "compare" && (
                   <div className="space-y-4">
-                    {runResult?.ensemble_analysis && (
+                    {runResult?.multiview_analysis && (
                       <div className="grid gap-3 sm:grid-cols-4">
                         <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 dark:border-emerald-800/60 dark:bg-emerald-950/30">
                           <p className="flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
@@ -1112,10 +1109,10 @@ export function EvaluationV3V4Client({ mode }: { mode: "v3" | "v4" }) {
                             Best F1
                           </p>
                           <p className="mt-1 truncate text-xs font-semibold">
-                            {runResult.ensemble_analysis.best_f1_label}
+                            {runResult.multiview_analysis.best_f1_label}
                           </p>
                           <p className="font-mono text-xs text-[var(--primary)]">
-                            {runResult.ensemble_analysis.best_f1.toFixed(4)}
+                            {runResult.multiview_analysis.best_f1.toFixed(4)}
                           </p>
                         </div>
                         <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)]/60 p-3">
@@ -1123,10 +1120,10 @@ export function EvaluationV3V4Client({ mode }: { mode: "v3" | "v4" }) {
                             Best Precision
                           </p>
                           <p className="mt-1 truncate text-xs font-semibold">
-                            {runResult.ensemble_analysis.best_precision_label}
+                            {runResult.multiview_analysis.best_precision_label}
                           </p>
                           <p className="font-mono text-xs">
-                            {runResult.ensemble_analysis.best_precision.toFixed(4)}
+                            {runResult.multiview_analysis.best_precision.toFixed(4)}
                           </p>
                         </div>
                         <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)]/60 p-3">
@@ -1134,10 +1131,10 @@ export function EvaluationV3V4Client({ mode }: { mode: "v3" | "v4" }) {
                             Best Recall
                           </p>
                           <p className="mt-1 truncate text-xs font-semibold">
-                            {runResult.ensemble_analysis.best_recall_label}
+                            {runResult.multiview_analysis.best_recall_label}
                           </p>
                           <p className="font-mono text-xs">
-                            {runResult.ensemble_analysis.best_recall.toFixed(4)}
+                            {runResult.multiview_analysis.best_recall.toFixed(4)}
                           </p>
                         </div>
                         <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)]/60 p-3">
@@ -1146,18 +1143,18 @@ export function EvaluationV3V4Client({ mode }: { mode: "v3" | "v4" }) {
                             Tercepat
                           </p>
                           <p className="mt-1 truncate text-xs font-semibold">
-                            {runResult.ensemble_analysis.fastest_label}
+                            {runResult.multiview_analysis.fastest_label}
                           </p>
                           <p className="font-mono text-xs">
-                            {runResult.ensemble_analysis.fastest_ms.toFixed(1)} ms
+                            {runResult.multiview_analysis.fastest_ms.toFixed(1)} ms
                           </p>
                         </div>
                       </div>
                     )}
 
-                    {ensembleRows.length > 0 ? (
+                    {multiviewRows.length > 0 ? (
                       <div className="grid gap-3 sm:grid-cols-3">
-                        {ensembleRows.map((row) => (
+                        {multiviewRows.map((row) => (
                           <div
                             key={row.method}
                             className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--bg)]/60 p-4"
@@ -1310,7 +1307,7 @@ export function EvaluationV3V4Client({ mode }: { mode: "v3" | "v4" }) {
         queryId={selectedQuery?.id || null}
         queryText={selectedQuery?.text || ""}
       />
-      {isV4 && (
+      {isV3 && (
         <CustomRulesModal
           open={rulesOpen}
           onClose={() => setRulesOpen(false)}

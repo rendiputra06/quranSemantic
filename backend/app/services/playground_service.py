@@ -16,6 +16,12 @@ from app.schemas.playground import (
     IndexingSimulateRequest,
     IndexingSimulateResponse,
     IndexingVerseItem,
+    InspectorSimilarWord,
+    InspectorVerseHit,
+    ModelComparisonSummary,
+    ModelInspectRequest,
+    ModelInspectResponse,
+    ModelInspectSide,
     NeighborItem,
     NeighborsResponse,
     PcaPoint,
@@ -24,14 +30,22 @@ from app.schemas.playground import (
     PlaygroundSimulateRequest,
     PlaygroundSimulateResponse,
     PreprocessingTrace,
+    SharedNeighborItem,
     TokenVectorDetail,
     TopDimContribution,
     VectorDetailResponse,
     VectorExplorerItem,
     VectorExplorerResponse,
+    VectorStats,
     VectorSummary,
+    ViewSegment,
 )
-from app.services.semantic_registry import BASE_MODEL_IDS, semantic_registry
+from app.services.semantic_registry import (
+    BASE_MODEL_IDS,
+    MODEL_DEFAULTS,
+    LoadedSemanticModel,
+    semantic_registry,
+)
 from app.services.text_preprocessing import tokenize_id
 
 
@@ -123,9 +137,9 @@ def run_simulation(
         )
 
     sub_vectors_out: dict[str, VectorSummary | None] | None = None
-    aggregation_used = payload.aggregation_method if payload.model == "ensemble" else None
+    aggregation_used = payload.aggregation_method if payload.model == "multiview" else None
 
-    if payload.model != "ensemble":
+    if payload.model != "multiview":
         try:
             q_vec, matched, oov = semantic_registry.encode_tokens(
                 payload.model, prep.filtered_tokens, payload.token_weights
@@ -361,7 +375,7 @@ def get_neighbors(word: str, model: str) -> NeighborsResponse:
             detail="Kata tidak boleh kosong.",
         )
 
-    if model == "ensemble":
+    if model == "multiview":
         merged: dict[str, list[float]] = {}
         for mid in BASE_MODEL_IDS:
             try:
@@ -376,7 +390,7 @@ def get_neighbors(word: str, model: str) -> NeighborsResponse:
         )[:10]
         return NeighborsResponse(
             word=cleaned,
-            model="ensemble",
+            model="multiview",
             neighbors=[NeighborItem(word=w, similarity=round(s, 4)) for w, s in sorted_items],
         )
 
@@ -467,7 +481,7 @@ def query_vector_explorer(
     search: str,
     match_word: str,
 ) -> VectorExplorerResponse:
-    target_models = list(BASE_MODEL_IDS) if model == "ensemble" else [model]
+    target_models = list(BASE_MODEL_IDS) if model == "multiview" else [model]
     primary = semantic_registry.get_model(target_models[0])
     if primary is None:
         raise HTTPException(
@@ -480,7 +494,7 @@ def query_vector_explorer(
     sim_map: dict[int, float] = {}
 
     if cleaned_word:
-        if model == "ensemble":
+        if model == "multiview":
             sub_vecs: list[np.ndarray] = []
             acc: dict[int, list[float]] = {}
             for mid in BASE_MODEL_IDS:
@@ -550,7 +564,7 @@ def query_vector_explorer(
     items: list[VectorExplorerItem] = []
     for row in page_rows:
         vid = int(row["id"])
-        if model == "ensemble":
+        if model == "multiview":
             vv_list = [
                 v for mid in BASE_MODEL_IDS
                 if (v := semantic_registry.get_verse_vector_by_id(mid, vid)) is not None
@@ -606,7 +620,7 @@ def get_vector_detail(
         )
     surah, verse, _, _ = result
 
-    primary_id = "word2vec" if model == "ensemble" else model
+    primary_id = "word2vec" if model == "multiview" else model
     primary = semantic_registry.get_model(primary_id)
     if primary is None:
         raise HTTPException(
@@ -614,7 +628,7 @@ def get_vector_detail(
             detail=f"Model '{model}' belum tersedia.",
         )
 
-    if model == "ensemble":
+    if model == "multiview":
         vv_list = [
             v for mid in BASE_MODEL_IDS
             if (v := semantic_registry.get_verse_vector_by_id(mid, verse.id)) is not None
@@ -629,7 +643,7 @@ def get_vector_detail(
     prep = _trace_preprocessing(verse.translation_id)
     token_details: list[TokenVectorDetail] = []
     for tok in prep.filtered_tokens:
-        if model == "ensemble":
+        if model == "multiview":
             t_vecs = [
                 tv for mid in BASE_MODEL_IDS
                 if (tv := semantic_registry.encode_single_token(mid, tok)) is not None
@@ -657,7 +671,7 @@ def get_vector_detail(
     top_contribs: list[TopDimContribution] = []
 
     if cleaned_word:
-        if model == "ensemble":
+        if model == "multiview":
             w_vecs = [
                 wv for mid in BASE_MODEL_IDS
                 if (wv := semantic_registry.encode_single_token(mid, cleaned_word)) is not None
@@ -701,5 +715,447 @@ def get_vector_detail(
         cosine_similarity=cosine_sim,
         element_wise_product=prod_list,
         top_contributions=top_contribs,
+    )
+
+
+_SHORT_MODEL_LABELS: dict[str, str] = {
+    "word2vec": "Word2Vec",
+    "fasttext": "FastText",
+    "glove": "GloVe",
+}
+
+
+def _compute_vector_stats(vec: np.ndarray) -> VectorStats:
+    flat = np.asarray(vec, dtype=np.float32).flatten()
+    if flat.size == 0:
+        return VectorStats(
+            dimension=0,
+            l2_norm=0.0,
+            min_val=0.0,
+            max_val=0.0,
+            mean_val=0.0,
+            std_val=0.0,
+            positive_count=0,
+            negative_count=0,
+            near_zero_count=0,
+        )
+    near_zero = int(np.sum(np.abs(flat) <= 1e-4))
+    positive = int(np.sum(flat > 1e-4))
+    negative = int(np.sum(flat < -1e-4))
+    return VectorStats(
+        dimension=int(flat.shape[0]),
+        l2_norm=round(float(np.linalg.norm(flat)), 6),
+        min_val=round(float(np.min(flat)), 6),
+        max_val=round(float(np.max(flat)), 6),
+        mean_val=round(float(np.mean(flat)), 6),
+        std_val=round(float(np.std(flat)), 6),
+        positive_count=positive,
+        negative_count=negative,
+        near_zero_count=near_zero,
+    )
+
+
+def _find_nearest_words_from_vec(
+    model: LoadedSemanticModel,
+    vec: np.ndarray,
+    exclude: set[str],
+    top_k: int,
+) -> list[tuple[str, float]]:
+    if model.feature_vectors.shape[0] == 0:
+        return []
+    sims = (model.feature_vectors @ vec.astype(np.float32)).astype(np.float32)
+    cand_k = min(int(sims.shape[0]), max(top_k * 8, 80))
+    if cand_k < sims.shape[0]:
+        part_idxs = np.argpartition(sims, -cand_k)[-cand_k:]
+        order = part_idxs[np.argsort(sims[part_idxs])[::-1]]
+    else:
+        order = np.argsort(sims)[::-1]
+
+    neighbors: list[tuple[str, float]] = []
+    for idx in order.tolist():
+        candidate = model.vocab[idx]
+        if (
+            candidate.startswith("<")
+            or candidate.endswith(">")
+            or len(candidate) < 2
+            or candidate in exclude
+        ):
+            continue
+        score = float(sims[idx])
+        if score <= 0.0:
+            break
+        neighbors.append((candidate, round(score, 4)))
+        if len(neighbors) >= top_k:
+            break
+    return neighbors
+
+
+def _inspect_side(
+    model_id: str,
+    tokens: list[str],
+    top_k: int,
+    top_verses: int,
+) -> tuple[ModelInspectSide, list[tuple[int, float]]]:
+    exclude_set = set(tokens)
+    joined_query = " ".join(tokens)
+
+    if model_id != "multiview":
+        model = semantic_registry.get_model(model_id)
+        if model is None:
+            default_meta = MODEL_DEFAULTS.get(model_id, {"name": model_id})
+            return (
+                ModelInspectSide(
+                    model_id=model_id,  # type: ignore[arg-type]
+                    model_name=default_meta["name"],
+                    source="unknown",
+                    vocab_size=0,
+                    ready=False,
+                    found=False,
+                    match_type="oov",
+                    oov_reason=f"Model '{default_meta['name']}' belum tersedia.",
+                ),
+                [],
+            )
+
+        vec, matched, oov = semantic_registry.encode_tokens(model_id, tokens)
+        if vec is None:
+            reason = f"Kata '{joined_query}' tidak ditemukan di kosakata {model.name} (OOV)."
+            if model_id == "glove" and model.source == "pretrained":
+                reason += " Model GloVe pretrained memakai kata dasar (stemmed), coba bentuk kata dasar."
+            return (
+                ModelInspectSide(
+                    model_id=model_id,  # type: ignore[arg-type]
+                    model_name=model.name,
+                    source=model.source,
+                    vocab_size=len(model.vocab),
+                    ready=True,
+                    found=False,
+                    match_type="oov",
+                    oov_reason=reason,
+                    matched_tokens=matched,
+                    oov_tokens=oov,
+                ),
+                [],
+            )
+
+        if len(tokens) > 1:
+            match_type = "phrase"
+        elif tokens[0] in model.vocab_to_idx:
+            match_type = "exact"
+        else:
+            match_type = "subword"
+
+        raw_neighbors = _find_nearest_words_from_vec(model, vec, exclude_set, top_k)
+        similar_words = [
+            InspectorSimilarWord(word=w, similarity=s, source_models=[model_id])
+            for w, s in raw_neighbors
+        ]
+
+        verse_pairs: list[tuple[int, float]] = []
+        if top_verses > 0:
+            vids, scores = semantic_registry.score_with_vector(model_id, vec)
+            v_k = min(int(scores.shape[0]), top_verses)
+            if v_k > 0:
+                part = np.argpartition(scores, -v_k)[-v_k:]
+                order = part[np.argsort(scores[part])[::-1]]
+                verse_pairs = [
+                    (int(vids[i]), float(scores[i]))
+                    for i in order.tolist()
+                    if float(scores[i]) > 0.0
+                ]
+
+        return (
+            ModelInspectSide(
+                model_id=model_id,  # type: ignore[arg-type]
+                model_name=model.name,
+                source=model.source,
+                vocab_size=len(model.vocab),
+                ready=True,
+                found=True,
+                match_type=match_type,  # type: ignore[arg-type]
+                matched_tokens=matched,
+                oov_tokens=oov,
+                vector=_to_vector_summary(vec),
+                stats=_compute_vector_stats(vec),
+                similar_words=similar_words,
+            ),
+            verse_pairs,
+        )
+
+    # Multi-View (concatenation of all ready base models)
+    ready_models: list[LoadedSemanticModel] = []
+    for mid in BASE_MODEL_IDS:
+        m = semantic_registry.get_model(mid)
+        if m is not None:
+            ready_models.append(m)
+
+    total_vocab = sum(len(m.vocab) for m in ready_models)
+    if not ready_models:
+        return (
+            ModelInspectSide(
+                model_id="multiview",
+                model_name="Multi-View (3 Model)",
+                source="multiview",
+                vocab_size=0,
+                ready=False,
+                found=False,
+                match_type="oov",
+                oov_reason="Belum ada model dasar yang siap untuk Multi-View.",
+            ),
+            [],
+        )
+
+    segments: list[ViewSegment] = []
+    concat_parts: list[np.ndarray] = []
+    active_views: list[str] = []
+    oov_views: list[str] = []
+    matched_set: dict[str, None] = {}
+    oov_set: dict[str, None] = {}
+    neighbor_agg: dict[str, tuple[list[float], list[str]]] = {}
+    per_view_scores: list[dict[int, float]] = []
+    cursor = 0
+
+    for m in ready_models:
+        vec, matched, oov = semantic_registry.encode_tokens(m.model_id, tokens)
+        for t in matched:
+            matched_set[t] = None
+        for t in oov:
+            oov_set[t] = None
+        start_dim = cursor
+        end_dim = cursor + m.dimension
+        cursor = end_dim
+
+        found_view = vec is not None
+        segments.append(
+            ViewSegment(
+                model_id=m.model_id,
+                label=_SHORT_MODEL_LABELS.get(m.model_id, m.model_id),
+                start_dim=start_dim,
+                end_dim=end_dim,
+                dimension=m.dimension,
+                found=found_view,
+            )
+        )
+        if found_view and vec is not None:
+            active_views.append(m.model_id)
+            concat_parts.append(vec.astype(np.float32))
+            nn = _find_nearest_words_from_vec(m, vec, exclude_set, max(top_k * 2, 20))
+            for w, s in nn:
+                entry = neighbor_agg.get(w)
+                if entry is None:
+                    neighbor_agg[w] = ([s], [m.model_id])
+                else:
+                    entry[0].append(s)
+                    entry[1].append(m.model_id)
+            if top_verses > 0:
+                vids, scores = semantic_registry.score_with_vector(m.model_id, vec)
+                # Keep top candidate pool for fast fusion
+                pool_k = min(int(scores.shape[0]), max(top_verses * 40, 200))
+                part = np.argpartition(scores, -pool_k)[-pool_k:]
+                per_view_scores.append(
+                    {
+                        int(vids[i]): float(scores[i])
+                        for i in part.tolist()
+                        if float(scores[i]) > 0.0
+                    }
+                )
+        else:
+            oov_views.append(m.model_id)
+            concat_parts.append(np.zeros(m.dimension, dtype=np.float32))
+
+    if not active_views:
+        return (
+            ModelInspectSide(
+                model_id="multiview",
+                model_name="Multi-View (3 Model)",
+                source="multiview",
+                vocab_size=total_vocab,
+                ready=True,
+                found=False,
+                match_type="oov",
+                oov_reason=f"Kata '{joined_query}' tidak dikenali oleh seluruh view model (OOV).",
+                oov_tokens=list(oov_set.keys()),
+                active_views=[],
+                oov_views=oov_views,
+                view_segments=segments,
+            ),
+            [],
+        )
+
+    concat_vec = np.concatenate(concat_parts).astype(np.float32)
+    concat_norm = float(np.linalg.norm(concat_vec))
+    normed_concat = (
+        (concat_vec / concat_norm).astype(np.float32)
+        if concat_norm > 1e-12
+        else concat_vec
+    )
+
+    merged_neighbors = sorted(
+        (
+            (w, round(float(np.mean(sc_list)), 4), src_list)
+            for w, (sc_list, src_list) in neighbor_agg.items()
+        ),
+        key=lambda item: (item[1], len(item[2])),
+        reverse=True,
+    )[:top_k]
+    similar_words = [
+        InspectorSimilarWord(word=w, similarity=s, source_models=srcs)
+        for w, s, srcs in merged_neighbors
+    ]
+
+    verse_pairs = []
+    if top_verses > 0 and per_view_scores:
+        all_vids: set[int] = set()
+        for smap in per_view_scores:
+            all_vids.update(smap.keys())
+        fused: list[tuple[int, float]] = []
+        for vid in all_vids:
+            vals = [smap[vid] for smap in per_view_scores if vid in smap]
+            if not vals:
+                continue
+            avg = sum(vals) / len(vals)
+            strong = sum(1 for v in vals if v >= 0.25)
+            score = min(avg + (0.05 if strong >= 2 else 0.0), 1.0)
+            fused.append((vid, score))
+        fused.sort(key=lambda kv: kv[1], reverse=True)
+        verse_pairs = fused[:top_verses]
+
+    return (
+        ModelInspectSide(
+            model_id="multiview",
+            model_name="Multi-View (3 Model)",
+            source="multiview",
+            vocab_size=total_vocab,
+            ready=True,
+            found=True,
+            match_type="multiview",
+            matched_tokens=list(matched_set.keys()),
+            oov_tokens=[t for t in oov_set.keys() if t not in matched_set],
+            active_views=active_views,
+            oov_views=oov_views,
+            view_segments=segments,
+            vector=_to_vector_summary(normed_concat),
+            stats=_compute_vector_stats(normed_concat),
+            similar_words=similar_words,
+        ),
+        verse_pairs,
+    )
+
+
+def _hydrate_verses(
+    pairs: list[tuple[int, float]],
+    meta_map: dict[int, dict],
+) -> list[InspectorVerseHit]:
+    hits: list[InspectorVerseHit] = []
+    for vid, sim in pairs:
+        meta = meta_map.get(vid)
+        if not meta:
+            continue
+        hits.append(
+            InspectorVerseHit(
+                id=meta["id"],
+                ref=f"{meta['surah_number']}:{meta['verse_number']}",
+                surah_number=meta["surah_number"],
+                surah_name_latin=meta["surah_name_latin"],
+                verse_number=meta["verse_number"],
+                translation_id=meta["translation_id"],
+                similarity=round(sim, 4),
+            )
+        )
+    return hits
+
+
+def inspect_model_comparison(
+    db: Session, payload: ModelInspectRequest
+) -> ModelInspectResponse:
+    started = time.perf_counter()
+    tokens = tokenize_id(payload.word, remove_stopwords=False)
+    if not tokens:
+        fallback = payload.word.strip().lower()
+        if not fallback:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Kata tidak boleh kosong.",
+            )
+        tokens = [fallback]
+
+    left_side, left_verse_pairs = _inspect_side(
+        payload.model_left, tokens, payload.top_k, payload.top_verses
+    )
+    right_side, right_verse_pairs = _inspect_side(
+        payload.model_right, tokens, payload.top_k, payload.top_verses
+    )
+
+    all_verse_ids = list(
+        {vid for vid, _ in left_verse_pairs} | {vid for vid, _ in right_verse_pairs}
+    )
+    meta_map = quran_repo.get_verses_by_ids(db, all_verse_ids) if all_verse_ids else {}
+    left_side.top_verses = _hydrate_verses(left_verse_pairs, meta_map)
+    right_side.top_verses = _hydrate_verses(right_verse_pairs, meta_map)
+
+    left_map = {
+        item.word: (idx + 1, item.similarity)
+        for idx, item in enumerate(left_side.similar_words)
+    }
+    right_map = {
+        item.word: (idx + 1, item.similarity)
+        for idx, item in enumerate(right_side.similar_words)
+    }
+    left_words = set(left_map.keys())
+    right_words = set(right_map.keys())
+    shared_word_keys = left_words & right_words
+    union_word_keys = left_words | right_words
+
+    shared_similar = [
+        SharedNeighborItem(
+            word=w,
+            similarity_left=left_map[w][1],
+            similarity_right=right_map[w][1],
+            rank_left=left_map[w][0],
+            rank_right=right_map[w][0],
+            score_diff=round(abs(left_map[w][1] - right_map[w][1]), 4),
+        )
+        for w in shared_word_keys
+    ]
+    shared_similar.sort(key=lambda item: (item.rank_left + item.rank_right, item.score_diff))
+
+    left_only = [item.word for item in left_side.similar_words if item.word not in right_words]
+    right_only = [item.word for item in right_side.similar_words if item.word not in left_words]
+
+    overlap_count = len(shared_word_keys)
+    union_count = len(union_word_keys)
+    neighbor_jaccard = round(overlap_count / union_count, 4) if union_count > 0 else 0.0
+
+    left_refs = {v.ref for v in left_side.top_verses}
+    right_refs = {v.ref for v in right_side.top_verses}
+    shared_refs = [v.ref for v in left_side.top_verses if v.ref in right_refs]
+    verse_union = len(left_refs | right_refs)
+    verse_jaccard = round(len(shared_refs) / verse_union, 4) if verse_union > 0 else 0.0
+
+    dim_left = left_side.stats.dimension if left_side.stats else 0
+    dim_right = right_side.stats.dimension if right_side.stats else 0
+
+    comparison = ModelComparisonSummary(
+        shared_similar_words=shared_similar,
+        left_only_words=left_only,
+        right_only_words=right_only,
+        neighbor_jaccard=neighbor_jaccard,
+        neighbor_overlap_count=overlap_count,
+        neighbor_union_count=union_count,
+        shared_verse_refs=shared_refs,
+        verse_jaccard=verse_jaccard,
+        same_dimension=(dim_left > 0 and dim_left == dim_right),
+        dimension_left=dim_left,
+        dimension_right=dim_right,
+    )
+
+    duration_ms = round((time.perf_counter() - started) * 1000, 2)
+    return ModelInspectResponse(
+        word=payload.word.strip(),
+        normalized_tokens=tokens,
+        duration_ms=duration_ms,
+        left=left_side,
+        right=right_side,
+        comparison=comparison,
     )
 

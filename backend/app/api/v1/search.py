@@ -1,4 +1,4 @@
-"""Public lexical, semantic, and combination search endpoints."""
+"""Public semantic and Multi-View combination search endpoints."""
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Request
@@ -9,19 +9,17 @@ from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.rate_limit import get_client_ip, rate_limit
 from app.models.user import User
-from app.schemas.common import ApiResponse
 from app.repositories import settings_repo
+from app.schemas.common import ApiResponse
 from app.schemas.search import (
     CombinationSearchRequest,
     CombinationSearchResponse,
-    LexicalSearchRequest,
-    LexicalSearchResponse,
     PublicSearchDefaults,
     SemanticModelInfo,
     SemanticSearchRequest,
     SemanticSearchResponse,
 )
-from app.services import lexical_search_service, semantic_search_service
+from app.services import semantic_search_service
 
 router = APIRouter(prefix="/search", tags=["search"])
 
@@ -40,26 +38,6 @@ def get_public_search_defaults(
 ) -> ApiResponse[PublicSearchDefaults]:
     row = settings_repo.get_or_create_search_settings(db)
     return ApiResponse(data=PublicSearchDefaults.model_validate(row))
-
-
-@router.post(
-    "/lexical",
-    response_model=ApiResponse[LexicalSearchResponse],
-    dependencies=[Depends(rate_limit("lexical_search", _search_max, _search_window))],
-)
-def lexical_search(
-    payload: LexicalSearchRequest,
-    request: Request,
-    db: Session = Depends(get_db),
-    current_user: User | None = Depends(get_optional_user),
-) -> ApiResponse[LexicalSearchResponse]:
-    result = lexical_search_service.execute_lexical_search(
-        db,
-        payload,
-        user_id=current_user.id if current_user else None,
-        client_ip=get_client_ip(request),
-    )
-    return ApiResponse(data=result, message="Pencarian selesai.")
 
 
 @router.post(

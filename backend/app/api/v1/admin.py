@@ -16,7 +16,6 @@ from app.schemas.admin import (
     ModelBuildJobStatus,
     ModelBuildRequest,
     ModelsOverviewResponse,
-    RebuildIndexResponse,
     SearchSettingsOut,
     SearchSettingsUpdateRequest,
     TestBenchRequest,
@@ -107,25 +106,6 @@ def delete_user(
     return ApiResponse(
         data={"deleted": True},
         message="Pengguna berhasil dihapus.",
-    )
-
-
-@router.post(
-    "/lexical/rebuild-index",
-    response_model=ApiResponse[RebuildIndexResponse],
-    dependencies=[Depends(verify_csrf)],
-)
-def rebuild_lexical_index(
-    request: Request,
-    actor: User = Depends(require_admin),
-    db: Session = Depends(get_db),
-) -> ApiResponse[RebuildIndexResponse]:
-    result = admin_service.rebuild_lexical_index(
-        db, actor=actor, client_ip=get_client_ip(request)
-    )
-    return ApiResponse(
-        data=result,
-        message=f"Indeks FTS5 berhasil dibangun ulang ({result.indexed_verses} ayat).",
     )
 
 

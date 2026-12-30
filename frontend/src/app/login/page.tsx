@@ -162,7 +162,7 @@ function LoginForm() {
             className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--text-muted)] transition-colors hover:text-[var(--primary)]"
           >
             <ArrowLeft className="h-4 w-4" />
-            Kembali ke Pencarian Leksikal
+            Kembali ke Pencarian Semantik
           </Link>
         </div>
       </div>

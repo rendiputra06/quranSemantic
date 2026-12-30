@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   Clock,
   Cpu,
-  Database,
   Play,
   RefreshCw,
   Search,
@@ -23,7 +22,6 @@ import type {
   ModelBuildJobStatus,
   ModelBuildTarget,
   ModelsOverviewResponse,
-  RebuildIndexResponse,
   SemanticModelInfo,
   TestBenchResponse,
 } from "@/lib/types/api";
@@ -43,7 +41,6 @@ export default function AdminModelsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [rebuildingFts, setRebuildingFts] = useState(false);
   const [reloadingDisk, setReloadingDisk] = useState(false);
   const [startingBuild, setStartingBuild] = useState(false);
 
@@ -104,28 +101,6 @@ export default function AdminModelsPage() {
 
     return () => window.clearInterval(timer);
   }, [jobStatus, loadOverview, toast]);
-
-  async function handleRebuildFts() {
-    setRebuildingFts(true);
-    try {
-      const res = await apiFetch<RebuildIndexResponse>(
-        "/admin/lexical/rebuild-index",
-        { method: "POST" }
-      );
-      toast(
-        `FTS5 dibangun ulang: ${formatNumber(res.data.indexed_verses)} ayat (${res.data.duration_ms.toFixed(1)} ms).`,
-        "success"
-      );
-      await loadOverview();
-    } catch (err) {
-      toast(
-        err instanceof ApiError ? err.message : "Gagal membangun ulang FTS5.",
-        "error"
-      );
-    } finally {
-      setRebuildingFts(false);
-    }
-  }
 
   async function handleReloadDisk() {
     setReloadingDisk(true);
@@ -214,46 +189,6 @@ export default function AdminModelsPage() {
 
   return (
     <div className="space-y-6">
-      {/* FTS5 Card */}
-      <Card>
-        <CardContent className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div className="flex items-start gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary)]">
-              <Database className="h-5 w-5" />
-            </span>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-sm font-semibold text-[var(--text)]">
-                  Indeks Leksikal (SQLite FTS5)
-                </h2>
-                <Badge variant={overview.fts_status.healthy ? "emerald" : "red"}>
-                  {overview.fts_status.healthy ? "Sehat & Sinkron" : "Perlu Rebuild"}
-                </Badge>
-              </div>
-              <p className="mt-1 text-xs text-[var(--text-muted)]">
-                {formatNumber(overview.fts_status.indexed_verses)} /{" "}
-                {formatNumber(overview.fts_status.total_verses)} ayat ·{" "}
-                {formatNumber(overview.fts_status.total_surahs)} surah · Tokenizer{" "}
-                <code>unicode61</code>
-              </p>
-            </div>
-          </div>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={rebuildingFts}
-            onClick={handleRebuildFts}
-          >
-            <RefreshCw
-              className={rebuildingFts ? "h-4 w-4 animate-spin" : "h-4 w-4"}
-            />
-            {rebuildingFts ? "Membangun ulang..." : "Bangun Ulang FTS5"}
-          </Button>
-        </CardContent>
-      </Card>
-
       {/* Semantic .npz Models Card */}
       <Card>
         <CardHeader className="flex-wrap">
@@ -331,7 +266,7 @@ export default function AdminModelsPage() {
 
           <div className="grid gap-4 md:grid-cols-2">
             {overview.semantic_models.map((m) => {
-              const isBase = m.id !== "ensemble";
+              const isBase = m.id !== "multiview";
               return (
                 <div
                   key={m.id}
@@ -344,7 +279,7 @@ export default function AdminModelsPage() {
                           <h3 className="text-sm font-semibold text-[var(--text)]">
                             {m.name}
                           </h3>
-                          {m.ready && m.id !== "ensemble" && (
+                          {m.ready && m.id !== "multiview" && (
                             <Badge variant={m.source === "pretrained" ? "amber" : "slate"}>
                               {m.source === "pretrained" ? "Pretrained" : "Korpus SVD"}
                             </Badge>
