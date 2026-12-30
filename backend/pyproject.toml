@@ -1,0 +1,11 @@
+[project]
+name = "quran-semantic-backend"
+version = "0.1.0"
+description = "Hardened FastAPI backend for QuranSemantic v2"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-q"
+
