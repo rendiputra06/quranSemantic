@@ -6,9 +6,9 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from app.core.config import REPO_ROOT
+from app.core.config import DATA_DIR
 
-DEFAULT_ONTOLOGY_PATH = REPO_ROOT / "data" / "ontology" / "ontology.json"
+DEFAULT_ONTOLOGY_PATH = DATA_DIR / "ontology" / "ontology.json"
 
 
 class OntologyService:

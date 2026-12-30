@@ -12,6 +12,7 @@ sys.path.insert(0, str(BACKEND_DIR))
 
 from sqlalchemy import select  # noqa: E402
 
+from app.core.config import DATA_DIR  # noqa: E402
 from app.core.database import SessionLocal  # noqa: E402
 from app.models.quran import Surah, Verse  # noqa: E402
 from app.repositories import quran_repo  # noqa: E402
@@ -97,7 +98,7 @@ def seed_quran(surah_dir: Path) -> tuple[int, int, int]:
 
 
 def main() -> None:
-    surah_dir = REPO_ROOT / "data" / "quran" / "surah"
+    surah_dir = DATA_DIR / "quran" / "surah"
     surahs, verses, indexed = seed_quran(surah_dir)
     print(f"Import selesai: {surahs} surah, {verses} ayat, {indexed} ayat terindeks FTS5.")
 

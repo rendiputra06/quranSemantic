@@ -12,7 +12,7 @@ from scipy import sparse
 from scipy.sparse.linalg import svds
 from sqlalchemy import select
 
-from app.core.config import REPO_ROOT
+from app.core.config import DATA_DIR
 from app.core.database import SessionLocal
 from app.models.quran import Verse
 from app.services import semantic_registry as sem_reg
@@ -21,7 +21,7 @@ from app.services.text_preprocessing import tokenize_id, word_and_subword_featur
 DIM = 128
 VALID_TARGETS = ("all", "word2vec", "fasttext", "glove")
 VALID_SOURCES = ("auto", "pretrained", "corpus")
-PRETRAINED_DIR: Path = REPO_ROOT / "data" / "pretrained"
+PRETRAINED_DIR: Path = DATA_DIR / "pretrained"
 ProgressCallback = Callable[[str, int], None]
 
 _PRETRAINED_SUBDIRS: dict[str, tuple[str, tuple[str, ...]]] = {

@@ -9,10 +9,10 @@ from typing import Any
 
 import numpy as np
 
-from app.core.config import REPO_ROOT
+from app.core.config import DATA_DIR
 from app.services.text_preprocessing import tokenize_id, word_and_subword_features
 
-VECTORS_DIR: Path = REPO_ROOT / "data" / "vectors"
+VECTORS_DIR: Path = DATA_DIR / "vectors"
 
 BASE_MODEL_IDS: tuple[str, ...] = ("word2vec", "fasttext", "glove")
 MODEL_DEFAULTS: dict[str, dict[str, str]] = {

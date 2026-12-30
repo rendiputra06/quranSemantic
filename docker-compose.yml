@@ -10,6 +10,7 @@ services:
     environment:
       ENVIRONMENT: production
       COOKIE_SECURE: "true"
+      DATA_DIR: /app/data
       DATABASE_URL: sqlite:////app/data/semantic.db
     volumes:
       - ./data:/app/data
@@ -28,6 +29,8 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        BACKEND_INTERNAL_URL: http://backend:8000/api/v1
     restart: unless-stopped
     user: "1000:1000"
     environment:

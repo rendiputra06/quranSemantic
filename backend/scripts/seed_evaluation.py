@@ -12,6 +12,7 @@ if str(BACKEND_DIR) not in sys.path:
 
 from sqlalchemy import func, select  # noqa: E402
 
+from app.core.config import DATA_DIR  # noqa: E402
 from app.core.database import SessionLocal  # noqa: E402
 from app.models.evaluation import EvaluationQuery, EvaluationRelevantVerse  # noqa: E402
 from app.models.quran import Verse  # noqa: E402
@@ -20,7 +21,7 @@ STARTER_TOPICS = ["sabar", "shalat", "zakat"]
 
 
 def main() -> None:
-    ontology_path = REPO_ROOT / "data" / "ontology" / "ontology.json"
+    ontology_path = DATA_DIR / "ontology" / "ontology.json"
     if not ontology_path.exists():
         print(f"Ontology file not found at {ontology_path}; skipping seed.")
         return

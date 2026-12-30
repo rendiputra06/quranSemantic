@@ -1,6 +1,7 @@
 """Application configuration loaded from environment variables."""
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -11,7 +12,20 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # Repo root: backend/app/core/config.py -> parents[3]
 REPO_ROOT = Path(__file__).resolve().parents[3]
 BACKEND_DIR = Path(__file__).resolve().parents[2]
-DEFAULT_DB_PATH = REPO_ROOT / "data" / "semantic.db"
+
+
+def _resolve_data_dir() -> Path:
+    env_dir = os.environ.get("DATA_DIR")
+    if env_dir:
+        return Path(env_dir).resolve()
+    backend_data = BACKEND_DIR / "data"
+    if backend_data.exists():
+        return backend_data
+    return REPO_ROOT / "data"
+
+
+DATA_DIR = _resolve_data_dir()
+DEFAULT_DB_PATH = DATA_DIR / "semantic.db"
 DEV_DEFAULT_SECRET = "dev-only-insecure-change-in-production-32bytes-minimum"
 
 
