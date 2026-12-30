@@ -211,7 +211,7 @@ Verifikasi container sehat:
 
 ```bash
 docker compose ps
-curl -sf http://127.0.0.1:8000/api/v1/health
+curl -sf http://127.0.0.1:5008/api/v1/health
 ```
 
 > **Catatan Worker SQLite:** `backend/Dockerfile` menggunakan `--workers 1` agar SQLite WAL, in-memory rate limiter, mutex background job rebuild model, dan memori array `.npz` tetap konsisten dan hemat RAM. Jika nantinya butuh multi-worker / multi-replica, migrasikan database ke **PostgreSQL** dan rate limiter/job state ke **Redis**.
@@ -238,7 +238,7 @@ curl -sf http://127.0.0.1:8000/api/v1/health
        client_max_body_size 5m;  # Untuk upload file .xlsx evaluasi (batas app 2 MB)
 
        location / {
-           proxy_pass http://127.0.0.1:3000;
+           proxy_pass http://127.0.0.1:5008;
            proxy_http_version 1.1;
            proxy_set_header Host $host;
            proxy_set_header X-Real-IP $remote_addr;
@@ -248,7 +248,7 @@ curl -sf http://127.0.0.1:8000/api/v1/health
    }
    ```
 
-   *(Backend port `8000` cukup bind ke `127.0.0.1` — tidak perlu dibuka ke publik karena semua request API diproksi lewat `/api/v1/*` oleh Next.js.)*
+   *(Backend port `8000` hanya di-`expose` di jaringan internal Docker — tidak dibuka ke host maupun publik karena semua request API diproksi lewat `/api/v1/*` oleh Next.js di port `5008`.)*
 
 ### Langkah 4 — Operasional, Backup & Pembaruan
 
