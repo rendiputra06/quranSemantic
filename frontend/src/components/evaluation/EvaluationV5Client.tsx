@@ -2,11 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  CheckCircle2,
-  ClipboardList,
   Download,
   FileJson,
-  FlaskConical,
   Loader2,
   Play,
   Plus,
@@ -14,20 +11,17 @@ import {
   Search,
   Square,
   Trash2,
-  Trophy,
 } from "lucide-react";
 import { MetricsTrendChartSvg } from "@/components/evaluation/EvaluationChartsSvg";
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { Card, CardContent, CardHeader } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
 import { ApiError, apiFetch } from "@/lib/api";
 import { exportResultsAsCsv, exportResultsAsJson } from "@/lib/export";
 import type {
-  MultiViewMethodMode,
   EvaluationAdvancedRunResponse,
   EvaluationQueryOut,
+  MultiViewMethodMode,
 } from "@/lib/types/api";
 import { cn } from "@/lib/utils";
 
@@ -67,7 +61,8 @@ export function EvaluationV5Client() {
   const [querySearch, setQuerySearch] = useState("");
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
-  const [strategy, setStrategy] = useState<Exclude<MultiViewMethodMode, "all">>("weighted");
+  const [strategy, setStrategy] =
+    useState<Exclude<MultiViewMethodMode, "all">>("weighted");
   const [resultLimit, setResultLimit] = useState(10);
   const [applyBaseline, setApplyBaseline] = useState(true);
   const [rows, setRows] = useState<BatchRowState[]>(makeDefaultRows);
@@ -80,7 +75,9 @@ export function EvaluationV5Client() {
 
   const filteredQueries = useMemo(() => {
     const q = querySearch.trim().toLowerCase();
-    return q ? queries.filter((item) => item.text.toLowerCase().includes(q)) : queries;
+    return q
+      ? queries.filter((item) => item.text.toLowerCase().includes(q))
+      : queries;
   }, [queries, querySearch]);
 
   const loadQueries = useCallback(async () => {
@@ -132,9 +129,14 @@ export function EvaluationV5Client() {
   }
 
   function updateThreshold(id: number, key: "w2v" | "ft" | "gv", val: number) {
-    const clamped = Math.max(0.05, Math.min(0.95, Number.isFinite(val) ? val : 0.5));
+    const clamped = Math.max(
+      0.05,
+      Math.min(0.95, Number.isFinite(val) ? val : 0.5)
+    );
     setRows((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, [key]: Number(clamped.toFixed(2)) } : r))
+      prev.map((r) =>
+        r.id === id ? { ...r, [key]: Number(clamped.toFixed(2)) } : r
+      )
     );
   }
 
@@ -148,7 +150,6 @@ export function EvaluationV5Client() {
     const controller = new AbortController();
     abortRef.current = controller;
 
-    // Reset statuses
     setRows((prev) =>
       prev.map((r) => ({
         ...r,
@@ -164,7 +165,7 @@ export function EvaluationV5Client() {
         if (controller.signal.aborted) break;
         setRows((prev) =>
           prev.map((r) =>
-            r.id === row.id ? { ...r, status: "running", progress: 25 } : r
+            r.id === row.id ? { ...r, status: "running", progress: 30 } : r
           )
         );
 
@@ -252,11 +253,12 @@ export function EvaluationV5Client() {
           );
         }
       }
-      if (controller.signal.aborted) {
-        toast("Batch dihentikan oleh pengguna.", "info");
-      } else {
-        toast("Eksperimen batch selesai.", "success");
-      }
+      toast(
+        controller.signal.aborted
+          ? "Batch dihentikan."
+          : "Eksperimen batch selesai.",
+        controller.signal.aborted ? "info" : "success"
+      );
     } finally {
       setIsRunning(false);
       abortRef.current = null;
@@ -327,439 +329,423 @@ export function EvaluationV5Client() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-[var(--text)]">
-          <FlaskConical className="h-6 w-6 text-[var(--primary)]" />
-          Laboratorium Batch Evaluasi (V4)
+        <h1 className="text-2xl font-bold tracking-tight text-[var(--text)]">
+          Evaluasi V4 (Batch)
         </h1>
         <p className="mt-1 text-sm text-[var(--text-muted)]">
-          Uji hingga 10 kombinasi threshold Word2Vec, FastText, dan GloVe secara
-          berurutan dengan progres real-time, grafik tren SVG, dan ekspor
-          CSV/JSON.
+          Uji hingga 10 set threshold Word2Vec, FastText, dan GloVe secara
+          berurutan pada satu topik.
         </p>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12">
-        {/* Left Query List */}
-        <div className="lg:col-span-3">
-          <Card className="h-full">
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--text)]">
-                  <ClipboardList className="h-4 w-4 text-[var(--primary)]" />
-                  Topik
-                </h2>
-                <Badge variant="emerald">{queries.length}</Badge>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="relative">
-                <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
-                <Input
-                  value={querySearch}
-                  onChange={(e) => setQuerySearch(e.target.value)}
-                  placeholder="Cari query..."
-                  className="h-9 pl-8 text-xs"
-                />
-              </div>
-              <div className="max-h-[480px] space-y-1.5 overflow-y-auto pr-1">
-                {loadingQueries ? (
-                  <div className="flex justify-center py-8">
-                    <Loader2 className="h-4 w-4 animate-spin text-[var(--primary)]" />
-                  </div>
-                ) : (
-                  filteredQueries.map((q) => {
-                    const active = q.id === selectedId;
-                    return (
-                      <button
-                        key={q.id}
-                        type="button"
-                        disabled={isRunning}
-                        onClick={() => setSelectedId(q.id)}
+        {/* Left Topic List */}
+        <aside className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 lg:col-span-3 lg:self-start">
+          <div className="mb-3 flex items-baseline justify-between">
+            <h2 className="text-sm font-semibold text-[var(--text)]">Topik</h2>
+            <span className="font-mono text-xs text-[var(--text-muted)]">
+              {queries.length}
+            </span>
+          </div>
+          <div className="space-y-2.5">
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+              <Input
+                value={querySearch}
+                onChange={(e) => setQuerySearch(e.target.value)}
+                placeholder="Saring topik..."
+                className="h-8 pl-8 text-xs"
+              />
+            </div>
+            <div className="max-h-[480px] divide-y divide-[var(--border)] overflow-y-auto border-t border-[var(--border)]">
+              {loadingQueries ? (
+                <div className="flex justify-center py-8">
+                  <Loader2 className="h-4 w-4 animate-spin text-[var(--primary)]" />
+                </div>
+              ) : (
+                filteredQueries.map((q) => {
+                  const active = q.id === selectedId;
+                  return (
+                    <button
+                      key={q.id}
+                      type="button"
+                      disabled={isRunning}
+                      onClick={() => setSelectedId(q.id)}
+                      className={cn(
+                        "w-full px-2 py-2.5 text-left transition-colors cursor-pointer disabled:opacity-60",
+                        active
+                          ? "bg-[var(--primary-soft)]/70"
+                          : "hover:bg-[var(--surface-muted)]/60"
+                      )}
+                    >
+                      <p
                         className={cn(
-                          "w-full rounded-xl border px-3 py-2.5 text-left transition-colors cursor-pointer disabled:opacity-60",
-                          active
-                            ? "border-[var(--primary)] bg-[var(--primary-soft)]"
-                            : "border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-muted)]"
+                          "truncate text-sm font-medium",
+                          active ? "text-[var(--primary)]" : "text-[var(--text)]"
                         )}
                       >
-                        <p
-                          className={cn(
-                            "truncate text-sm font-medium",
-                            active ? "text-[var(--primary)]" : "text-[var(--text)]"
-                          )}
-                        >
-                          {q.text}
-                        </p>
-                        <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-                          {q.relevant_count} ayat ground truth
-                        </p>
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+                        {q.text}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                        {q.relevant_count} ayat relevan
+                      </p>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </aside>
 
         {/* Right Batch Runner */}
         <div className="space-y-5 lg:col-span-9">
-          <Card>
-            <CardContent className="space-y-4 py-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                    Eksperimen Topik
+          <section className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-[var(--text)]">
+                  {selectedQuery ? selectedQuery.text : "Pilih topik"}
+                </h2>
+                {selectedQuery && (
+                  <p className="text-xs text-[var(--text-muted)]">
+                    {selectedQuery.relevant_count} ayat relevan
                   </p>
-                  <h2 className="text-lg font-bold text-[var(--primary)]">
-                    {selectedQuery ? selectedQuery.text : "Pilih topik"}
-                  </h2>
-                  {selectedQuery && (
-                    <Badge variant="teal" className="mt-1">
-                      <CheckCircle2 className="h-3 w-3" />
-                      {selectedQuery.relevant_count} Ground Truth Terdaftar
-                    </Badge>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={isRunning || rows.length >= 10}
-                    onClick={addRow}
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    Tambah Set ({rows.length}/10)
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={isRunning}
-                    onClick={resetBatch}
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    Reset
-                  </Button>
-                  {isRunning ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={stopBatch}
-                      className="bg-red-600 text-white hover:bg-red-700"
-                    >
-                      <Square className="h-3.5 w-3.5" />
-                      Hentikan
-                    </Button>
-                  ) : (
-                    <Button
-                      type="button"
-                      size="sm"
-                      disabled={
-                        !selectedQuery ||
-                        selectedQuery.relevant_count === 0 ||
-                        rows.length === 0
-                      }
-                      onClick={runBatch}
-                    >
-                      <Play className="h-3.5 w-3.5" />
-                      Mulai Batch
-                    </Button>
-                  )}
-                </div>
+                )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-4 border-t border-[var(--border)] pt-3 text-xs">
-                <div className="flex items-center gap-2">
-                  <span className="text-[var(--text-muted)]">Strategi:</span>
-                  <select
-                    value={strategy}
-                    disabled={isRunning}
-                    onChange={(e) =>
-                      setStrategy(
-                        e.target.value as Exclude<MultiViewMethodMode, "all">
-                      )
-                    }
-                    className="h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 text-xs text-[var(--text)]"
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isRunning || rows.length >= 10}
+                  onClick={addRow}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Tambah set ({rows.length}/10)
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isRunning}
+                  onClick={resetBatch}
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Reset
+                </Button>
+                {isRunning ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={stopBatch}
+                    className="bg-red-600 text-white hover:bg-red-700"
                   >
-                    <option value="weighted">Weighted</option>
-                    <option value="voting">Voting</option>
-                    <option value="meta">Meta</option>
-                  </select>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <span className="text-[var(--text-muted)]">Batas Hasil:</span>
-                  <Input
-                    type="number"
-                    min={0}
-                    max={500}
-                    disabled={isRunning}
-                    value={resultLimit}
-                    onChange={(e) =>
-                      setResultLimit(
-                        Math.max(0, Math.min(500, Number(e.target.value) || 0))
-                      )
+                    <Square className="h-3.5 w-3.5" />
+                    Hentikan
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={
+                      !selectedQuery ||
+                      selectedQuery.relevant_count === 0 ||
+                      rows.length === 0
                     }
-                    className="h-8 w-20 text-xs"
-                  />
-                </div>
-
-                <label className="flex cursor-pointer items-center gap-2 text-[var(--text)]">
-                  <input
-                    type="checkbox"
-                    disabled={isRunning}
-                    checked={applyBaseline}
-                    onChange={(e) => setApplyBaseline(e.target.checked)}
-                    className="h-3.5 w-3.5 rounded accent-emerald-600"
-                  />
-                  Gunakan Aturan Baseline V3 jika cocok
-                </label>
+                    onClick={runBatch}
+                  >
+                    <Play className="h-3.5 w-3.5" />
+                    Mulai batch
+                  </Button>
+                )}
               </div>
-            </CardContent>
-          </Card>
+            </div>
 
-          {/* Batch Rows */}
-          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-4 border-t border-[var(--border)] pt-3 text-xs">
+              <div className="flex items-center gap-2">
+                <span className="text-[var(--text-muted)]">Strategi</span>
+                <select
+                  value={strategy}
+                  disabled={isRunning}
+                  onChange={(e) =>
+                    setStrategy(
+                      e.target.value as Exclude<MultiViewMethodMode, "all">
+                    )
+                  }
+                  className="h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 text-xs text-[var(--text)]"
+                >
+                  <option value="weighted">Weighted</option>
+                  <option value="voting">Voting</option>
+                  <option value="meta">Meta</option>
+                </select>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="text-[var(--text-muted)]">Batas hasil</span>
+                <Input
+                  type="number"
+                  min={0}
+                  max={500}
+                  disabled={isRunning}
+                  value={resultLimit}
+                  onChange={(e) =>
+                    setResultLimit(
+                      Math.max(0, Math.min(500, Number(e.target.value) || 0))
+                    )
+                  }
+                  className="h-8 w-20 text-xs"
+                />
+              </div>
+
+              <label className="flex cursor-pointer items-center gap-2 text-[var(--text)]">
+                <input
+                  type="checkbox"
+                  disabled={isRunning}
+                  checked={applyBaseline}
+                  onChange={(e) => setApplyBaseline(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded accent-emerald-600"
+                />
+                Terapkan baseline V3 jika cocok
+              </label>
+            </div>
+          </section>
+
+          {/* Divided Batch Rows */}
+          <div className="divide-y divide-[var(--border)] rounded-xl border border-[var(--border)] bg-[var(--surface)]">
             {rows.map((row, idx) => {
               const isBest = bestRowId !== null && row.id === bestRowId;
               return (
-                <Card
+                <div
                   key={row.id}
                   className={cn(
-                    "border-l-4 transition-all",
-                    row.status === "running"
-                      ? "border-l-sky-500"
-                      : row.status === "done"
-                      ? isBest
-                        ? "border-l-emerald-500 bg-emerald-50/30 dark:bg-emerald-950/20"
-                        : "border-l-emerald-400"
-                      : row.status === "error"
-                      ? "border-l-red-500"
-                      : "border-l-[var(--border)]"
+                    "space-y-2.5 px-4 py-3.5 transition-colors",
+                    isBest && "bg-emerald-50/50 dark:bg-emerald-950/20"
                   )}
                 >
-                  <CardContent className="space-y-3 py-3.5">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-bold text-[var(--text)]">
-                          Set #{idx + 1}
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <span
+                        className={cn(
+                          "h-2 w-2 rounded-full",
+                          row.status === "running"
+                            ? "bg-sky-500"
+                            : row.status === "done"
+                              ? "bg-emerald-500"
+                              : row.status === "error"
+                                ? "bg-red-500"
+                                : "bg-slate-300 dark:bg-slate-600"
+                        )}
+                      />
+                      <span className="font-semibold text-[var(--text)]">
+                        Set #{idx + 1}
+                      </span>
+                      {isBest && (
+                        <span className="font-mono text-[10px] text-[var(--primary)]">
+                          tertinggi
                         </span>
-                        {isBest && (
-                          <Badge variant="emerald">
-                            <Trophy className="h-3 w-3" />
-                            Terbaik
-                          </Badge>
-                        )}
-                        {row.isOverride && (
-                          <Badge variant="amber">Baseline V3</Badge>
-                        )}
-                        {row.status === "running" && (
-                          <Badge variant="teal">Menjalankan…</Badge>
-                        )}
-                        {row.status === "error" && (
-                          <Badge variant="red">Error</Badge>
-                        )}
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2">
-                        {(
-                          [
-                            ["W2V", "w2v", row.w2v],
-                            ["FT", "ft", row.ft],
-                            ["GV", "gv", row.gv],
-                          ] as const
-                        ).map(([lbl, key, val]) => (
-                          <label
-                            key={key}
-                            className="flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]"
-                          >
-                            <span>{lbl}:</span>
-                            <Input
-                              type="number"
-                              step="0.05"
-                              min="0.05"
-                              max="0.95"
-                              disabled={isRunning}
-                              value={val.toFixed(2)}
-                              onChange={(e) =>
-                                updateThreshold(row.id, key, Number(e.target.value))
-                              }
-                              className="h-7 w-16 px-1.5 text-center font-mono text-xs"
-                            />
-                          </label>
-                        ))}
-                        <button
-                          type="button"
-                          disabled={isRunning}
-                          onClick={() => removeRow(row.id)}
-                          aria-label={`Hapus Set ${idx + 1}`}
-                          className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-red-50 hover:text-red-600 disabled:opacity-40 cursor-pointer"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
+                      )}
+                      {row.isOverride && (
+                        <span className="font-mono text-[10px] text-amber-700 dark:text-amber-400">
+                          baseline V3
+                        </span>
+                      )}
+                      {row.status === "running" && (
+                        <span className="font-mono text-[10px] text-sky-600 dark:text-sky-400">
+                          berjalan...
+                        </span>
+                      )}
+                      {row.status === "error" && (
+                        <span className="font-mono text-[10px] text-red-600 dark:text-red-400">
+                          error
+                        </span>
+                      )}
                     </div>
 
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-muted)]">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {(
+                        [
+                          ["W2V", "w2v", row.w2v],
+                          ["FT", "ft", row.ft],
+                          ["GV", "gv", row.gv],
+                        ] as const
+                      ).map(([lbl, key, val]) => (
+                        <label
+                          key={key}
+                          className="flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]"
+                        >
+                          <span>{lbl}</span>
+                          <Input
+                            type="number"
+                            step="0.05"
+                            min="0.05"
+                            max="0.95"
+                            disabled={isRunning}
+                            value={val.toFixed(2)}
+                            onChange={(e) =>
+                              updateThreshold(
+                                row.id,
+                                key,
+                                Number(e.target.value)
+                              )
+                            }
+                            className="h-7 w-16 px-1.5 text-center font-mono text-xs"
+                          />
+                        </label>
+                      ))}
+                      <button
+                        type="button"
+                        disabled={isRunning}
+                        onClick={() => removeRow(row.id)}
+                        aria-label={`Hapus Set ${idx + 1}`}
+                        className="rounded-md p-1.5 text-[var(--text-muted)] hover:bg-red-50 hover:text-red-600 disabled:opacity-40 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {row.status === "running" && (
+                    <div className="h-1 w-full overflow-hidden rounded-full bg-[var(--surface-muted)]">
                       <div
-                        className={cn(
-                          "h-full transition-all duration-300",
-                          row.status === "error"
-                            ? "bg-red-500"
-                            : row.status === "done"
-                            ? "bg-emerald-500"
-                            : "bg-sky-500"
-                        )}
+                        className="h-full bg-sky-500 transition-all duration-300"
                         style={{ width: `${row.progress}%` }}
                       />
                     </div>
+                  )}
 
-                    {row.status === "done" && (
-                      <div className="flex flex-wrap gap-x-5 gap-y-1 font-mono text-xs">
-                        <span>
-                          TP: <strong className="text-emerald-600">{row.tp}</strong>
-                        </span>
-                        <span>
-                          FP: <strong>{row.fp}</strong>
-                        </span>
-                        <span>
-                          FN: <strong className="text-amber-600">{row.fn}</strong>
-                        </span>
-                        <span>
-                          P: <strong>{(row.precision ?? 0).toFixed(4)}</strong>
-                        </span>
-                        <span>
-                          R: <strong>{(row.recall ?? 0).toFixed(4)}</strong>
-                        </span>
-                        <span>
-                          F1:{" "}
-                          <strong className="text-[var(--primary)]">
-                            {(row.f1 ?? 0).toFixed(4)}
-                          </strong>
-                        </span>
-                        <span className="text-[var(--text-muted)]">
-                          {(row.execMs ?? 0).toFixed(1)} ms
-                        </span>
-                      </div>
-                    )}
-                    {row.status === "error" && (
-                      <p className="text-xs text-red-600 dark:text-red-400">
-                        {row.error}
-                      </p>
-                    )}
-                  </CardContent>
-                </Card>
+                  {row.status === "done" && (
+                    <p className="font-mono text-xs text-[var(--text-muted)]">
+                      TP <span className="text-emerald-700 dark:text-emerald-400">{row.tp}</span> ·
+                      FP <span className="text-[var(--text)]">{row.fp}</span> ·
+                      FN <span className="text-amber-700 dark:text-amber-400">{row.fn}</span> ·
+                      P <span className="text-[var(--text)]">{(row.precision ?? 0).toFixed(4)}</span> ·
+                      R <span className="text-[var(--text)]">{(row.recall ?? 0).toFixed(4)}</span> ·
+                      F1 <span className="font-semibold text-[var(--primary)]">{(row.f1 ?? 0).toFixed(4)}</span> ·{" "}
+                      {(row.execMs ?? 0).toFixed(1)} ms
+                    </p>
+                  )}
+                  {row.status === "error" && (
+                    <p className="text-xs text-red-600 dark:text-red-400">
+                      {row.error}
+                    </p>
+                  )}
+                </div>
               );
             })}
           </div>
 
           {/* Summary Table & Trend Chart */}
           {completedRows.length > 0 && (
-            <Card>
-              <CardHeader>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-sm font-semibold text-[var(--text)]">
-                    Rekapitulasi &amp; Tren Multi-Threshold
-                  </h2>
-                  <div className="flex gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={handleExportCsv}
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      Export CSV
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={handleExportJson}
-                    >
-                      <FileJson className="h-3.5 w-3.5" />
-                      JSON
-                    </Button>
-                  </div>
+            <section className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-[var(--text)]">
+                  Rekapitulasi dan tren
+                </h2>
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleExportCsv}
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    CSV
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleExportJson}
+                  >
+                    <FileJson className="h-3.5 w-3.5" />
+                    JSON
+                  </Button>
                 </div>
-              </CardHeader>
-              <CardContent className="space-y-5">
-                <MetricsTrendChartSvg
-                  points={completedRows.map((r, i) => ({
-                    label: `S${i + 1} (${r.w2v.toFixed(2)})`,
-                    precision: r.precision ?? 0,
-                    recall: r.recall ?? 0,
-                    f1: r.f1 ?? 0,
-                  }))}
-                  xAxisLabel="Set Eksperimen (Threshold W2V)"
-                />
-                <div className="overflow-x-auto rounded-xl border border-[var(--border)]">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-[var(--surface-muted)] text-[var(--text-muted)]">
-                      <tr>
-                        <th className="px-3 py-2 font-semibold">Set</th>
-                        <th className="px-3 py-2 text-center font-semibold">
-                          Threshold (W / F / G)
-                        </th>
-                        <th className="px-2.5 py-2 text-right font-semibold">TP</th>
-                        <th className="px-2.5 py-2 text-right font-semibold">FP</th>
-                        <th className="px-2.5 py-2 text-right font-semibold">FN</th>
-                        <th className="px-3 py-2 text-right font-semibold">Precision</th>
-                        <th className="px-3 py-2 text-right font-semibold">Recall</th>
-                        <th className="px-3 py-2 text-right font-semibold">F1</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[var(--border)]">
-                      {completedRows.map((r, idx) => {
-                        const isBest = r.id === bestRowId;
-                        return (
-                          <tr
-                            key={r.id}
-                            className={cn(
-                              isBest
-                                ? "bg-emerald-50/70 font-semibold dark:bg-emerald-950/30"
-                                : ""
+              </div>
+
+              <MetricsTrendChartSvg
+                points={completedRows.map((r, i) => ({
+                  label: `S${i + 1} (${r.w2v.toFixed(2)})`,
+                  precision: r.precision ?? 0,
+                  recall: r.recall ?? 0,
+                  f1: r.f1 ?? 0,
+                }))}
+                xAxisLabel="Set eksperimen (threshold W2V)"
+              />
+
+              <div className="overflow-x-auto rounded-xl border border-[var(--border)]">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-muted)]">
+                    <tr>
+                      <th className="px-3 py-2 font-semibold">Set</th>
+                      <th className="px-3 py-2 text-center font-semibold">
+                        Threshold (W / F / G)
+                      </th>
+                      <th className="px-2.5 py-2 text-right font-semibold">TP</th>
+                      <th className="px-2.5 py-2 text-right font-semibold">FP</th>
+                      <th className="px-2.5 py-2 text-right font-semibold">FN</th>
+                      <th className="px-3 py-2 text-right font-semibold">
+                        Precision
+                      </th>
+                      <th className="px-3 py-2 text-right font-semibold">
+                        Recall
+                      </th>
+                      <th className="px-3 py-2 text-right font-semibold">F1</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border)]">
+                    {completedRows.map((r, idx) => {
+                      const isBest = r.id === bestRowId;
+                      return (
+                        <tr
+                          key={r.id}
+                          className={cn(
+                            isBest &&
+                              "bg-emerald-50/60 dark:bg-emerald-950/25"
+                          )}
+                        >
+                          <td className="px-3 py-2">
+                            <span className={cn(isBest && "font-semibold")}>
+                              Set #{idx + 1}
+                            </span>
+                            {isBest && (
+                              <span className="ml-2 font-mono text-[10px] text-[var(--primary)]">
+                                tertinggi
+                              </span>
                             )}
-                          >
-                            <td className="px-3 py-2">
-                              Set #{idx + 1}{" "}
-                              {isBest && (
-                                <Badge variant="emerald" className="ml-1">
-                                  Terbaik
-                                </Badge>
-                              )}
-                            </td>
-                            <td className="px-3 py-2 text-center font-mono text-[var(--text-muted)]">
-                              {r.w2v.toFixed(2)} / {r.ft.toFixed(2)} /{" "}
-                              {r.gv.toFixed(2)}
-                            </td>
-                            <td className="px-2.5 py-2 text-right font-mono">{r.tp}</td>
-                            <td className="px-2.5 py-2 text-right font-mono">{r.fp}</td>
-                            <td className="px-2.5 py-2 text-right font-mono">{r.fn}</td>
-                            <td className="px-3 py-2 text-right font-mono">
-                              {(r.precision ?? 0).toFixed(4)}
-                            </td>
-                            <td className="px-3 py-2 text-right font-mono">
-                              {(r.recall ?? 0).toFixed(4)}
-                            </td>
-                            <td className="px-3 py-2 text-right font-mono font-bold text-[var(--primary)]">
-                              {(r.f1 ?? 0).toFixed(4)}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </CardContent>
-            </Card>
+                          </td>
+                          <td className="px-3 py-2 text-center font-mono text-[var(--text-muted)]">
+                            {r.w2v.toFixed(2)} / {r.ft.toFixed(2)} /{" "}
+                            {r.gv.toFixed(2)}
+                          </td>
+                          <td className="px-2.5 py-2 text-right font-mono">
+                            {r.tp}
+                          </td>
+                          <td className="px-2.5 py-2 text-right font-mono">
+                            {r.fp}
+                          </td>
+                          <td className="px-2.5 py-2 text-right font-mono">
+                            {r.fn}
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono">
+                            {(r.precision ?? 0).toFixed(4)}
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono">
+                            {(r.recall ?? 0).toFixed(4)}
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono font-semibold text-[var(--primary)]">
+                            {(r.f1 ?? 0).toFixed(4)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </section>
           )}
         </div>
       </div>
     </div>
   );
 }
-

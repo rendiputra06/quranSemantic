@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { BookOpen, Check, Copy } from "lucide-react";
-import { Badge } from "@/components/ui/Badge";
+import { Check, Copy } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import type { SemanticSearchHit } from "@/lib/types/api";
@@ -16,27 +15,35 @@ const arabicSizeClasses: Record<ArabicSize, string> = {
   lg: "text-4xl leading-[2.5]",
 };
 
-function scoreBadgeVariant(score: number): "emerald" | "teal" | "amber" | "slate" {
-  if (score >= 0.7) return "emerald";
-  if (score >= 0.5) return "teal";
-  if (score >= 0.35) return "amber";
-  return "slate";
+function scoreTextClass(score: number): string {
+  if (score >= 0.7) return "text-emerald-700 dark:text-emerald-400";
+  if (score >= 0.5) return "text-teal-700 dark:text-teal-400";
+  if (score >= 0.35) return "text-amber-700 dark:text-amber-400";
+  return "text-[var(--text-muted)]";
 }
 
-function ScoreBar({ label, value }: { label: string; value: number }) {
-  const pct = Math.max(0, Math.min(100, value * 100));
+function ScoreBar({
+  label,
+  value,
+  barClass,
+}: {
+  label: string;
+  value: number;
+  barClass: string;
+}) {
+  const widthPct = Math.max(0, Math.min(100, value * 100));
   return (
     <div className="space-y-1">
       <div className="flex items-center justify-between text-[11px]">
-        <span className="font-medium text-[var(--text-muted)]">{label}</span>
-        <span className="font-semibold text-[var(--text)]">
-          {pct.toFixed(1)}% ({value.toFixed(3)})
+        <span className="text-[var(--text-muted)]">{label}</span>
+        <span className="font-mono font-semibold text-[var(--text)]">
+          {value.toFixed(4)}
         </span>
       </div>
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-muted)]">
         <div
-          className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all duration-300"
-          style={{ width: `${pct}%` }}
+          className={cn("h-full rounded-full transition-all duration-200", barClass)}
+          style={{ width: `${widthPct}%` }}
         />
       </div>
     </div>
@@ -59,12 +66,11 @@ export function SemanticVerseCard({
   const { toast } = useToast();
   const [copied, setCopied] = useState(false);
 
-  const pct = (hit.similarity * 100).toFixed(1);
   const ind = hit.individual_scores;
 
   async function handleCopy() {
     const text = [
-      `QS. ${hit.surah_name_latin} (${hit.surah_number}): ${hit.verse_number} [Skor: ${pct}%]`,
+      `QS. ${hit.surah_name_latin} (${hit.surah_number}): ${hit.verse_number} [Cosine: ${hit.similarity.toFixed(4)}]`,
       hit.arabic_text,
       `"${hit.translation_id}"`,
     ].join("\n\n");
@@ -72,7 +78,7 @@ export function SemanticVerseCard({
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
-      toast("Ayat berhasil disalin ke clipboard.", "success");
+      toast("Ayat disalin.", "success");
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
       toast("Gagal menyalin ayat.", "error");
@@ -80,10 +86,10 @@ export function SemanticVerseCard({
   }
 
   return (
-    <article className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-xs transition-all duration-150 hover:border-emerald-300 hover:shadow-md dark:hover:border-emerald-700/70 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span className="inline-flex h-8 items-center rounded-lg bg-[var(--primary-soft)] px-2.5 text-xs font-bold text-[var(--primary)]">
+    <article className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 transition-colors hover:border-[var(--primary)]/50">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--border)] pb-3">
+        <div className="flex flex-wrap items-baseline gap-2.5">
+          <span className="font-mono text-xs font-semibold text-[var(--primary)]">
             {hit.surah_number}:{hit.verse_number}
           </span>
           <h3 className="text-sm font-semibold text-[var(--text)]">
@@ -97,13 +103,20 @@ export function SemanticVerseCard({
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-baseline gap-3 text-xs">
           {hit.model_count > 1 && (
-            <Badge variant="slate">{hit.model_count} model</Badge>
+            <span className="font-mono text-[11px] text-[var(--text-muted)]">
+              {hit.model_count} view
+            </span>
           )}
-          <Badge variant={scoreBadgeVariant(hit.similarity)}>
-            {pct}% cocok
-          </Badge>
+          <span
+            className={cn(
+              "font-mono font-semibold",
+              scoreTextClass(hit.similarity)
+            )}
+          >
+            cosine {hit.similarity.toFixed(4)}
+          </span>
         </div>
       </div>
 
@@ -121,18 +134,28 @@ export function SemanticVerseCard({
       </p>
 
       {showDetails && ind && (
-        <div className="mt-4 grid gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg)]/70 p-3.5 sm:grid-cols-3">
+        <div className="mt-4 grid gap-4 border-t border-[var(--border)] pt-3.5 sm:grid-cols-3">
           {ind.word2vec !== null && (
-            <ScoreBar label="Word2Vec" value={ind.word2vec} />
+            <ScoreBar
+              label="Word2Vec"
+              value={ind.word2vec}
+              barClass="bg-emerald-600"
+            />
           )}
           {ind.fasttext !== null && (
-            <ScoreBar label="FastText" value={ind.fasttext} />
+            <ScoreBar
+              label="FastText"
+              value={ind.fasttext}
+              barClass="bg-teal-600"
+            />
           )}
-          {ind.glove !== null && <ScoreBar label="GloVe" value={ind.glove} />}
+          {ind.glove !== null && (
+            <ScoreBar label="GloVe" value={ind.glove} barClass="bg-amber-600" />
+          )}
         </div>
       )}
 
-      <div className="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-[var(--border)] pt-3.5">
+      <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-[var(--border)] pt-3">
         <Button type="button" variant="ghost" size="sm" onClick={handleCopy}>
           {copied ? (
             <>
@@ -142,7 +165,7 @@ export function SemanticVerseCard({
           ) : (
             <>
               <Copy className="h-3.5 w-3.5" />
-              Salin Ayat
+              Salin
             </>
           )}
         </Button>
@@ -152,11 +175,9 @@ export function SemanticVerseCard({
           size="sm"
           onClick={() => onOpenDetail(hit.surah_number, hit.verse_number)}
         >
-          <BookOpen className="h-3.5 w-3.5 text-[var(--primary)]" />
-          Tafsir &amp; Konteks
+          Tafsir &amp; konteks
         </Button>
       </div>
     </article>
   );
 }
-

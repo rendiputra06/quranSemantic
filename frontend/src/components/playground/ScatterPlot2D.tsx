@@ -14,7 +14,7 @@ export function ScatterPlot2D({
 
   if (!points || points.length < 2) {
     return (
-      <div className="flex h-64 items-center justify-center rounded-2xl border border-dashed border-[var(--border)] text-xs text-[var(--text-muted)]">
+      <div className="flex h-64 items-center justify-center rounded-xl border border-dashed border-[var(--border)] text-xs text-[var(--text-muted)]">
         Data titik proyeksi 2D belum cukup (minimal 2 ayat).
       </div>
     );
@@ -34,20 +34,20 @@ export function ScatterPlot2D({
   const spanY = Math.max(maxY - minY, 0.001);
 
   const sx = (x: number) => pad + ((x - minX) / spanX) * (width - pad * 2);
-  const sy = (y: number) => height - pad - ((y - minY) / spanY) * (height - pad * 2);
+  const sy = (y: number) =>
+    height - pad - ((y - minY) / spanY) * (height - pad * 2);
 
   const queryPoint = points.find((p) => p.type === "query");
 
   return (
     <div className="space-y-3">
-      <div className="relative overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg)] p-2">
+      <div className="relative overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] p-2">
         <svg
           viewBox={`0 0 ${width} ${height}`}
           className="h-auto w-full"
           role="img"
           aria-label="Proyeksi 2D SVD kueri dan ayat teratas"
         >
-          {/* Subtle grid lines */}
           {[0.25, 0.5, 0.75].map((t) => (
             <g key={t}>
               <line
@@ -71,7 +71,6 @@ export function ScatterPlot2D({
             </g>
           ))}
 
-          {/* Connecting lines from query to top verses */}
           {queryPoint &&
             points
               .filter((p) => p.type === "verse")
@@ -87,7 +86,6 @@ export function ScatterPlot2D({
                 />
               ))}
 
-          {/* Verse points */}
           {points
             .filter((p) => p.type === "verse")
             .map((p) => {
@@ -123,7 +121,6 @@ export function ScatterPlot2D({
               );
             })}
 
-          {/* Query point (emerald diamond) */}
           {queryPoint && (
             <g
               onMouseEnter={() => setHovered(queryPoint)}
@@ -151,18 +148,18 @@ export function ScatterPlot2D({
         <div className="flex items-center gap-4">
           <span className="inline-flex items-center gap-1.5">
             <span className="inline-block h-2.5 w-2.5 rotate-45 bg-emerald-600" />
-            Vektor Kueri
+            Vektor kueri
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="inline-block h-2.5 w-2.5 rounded-full bg-teal-500" />
-            Top Ayat (klik untuk Tafsir)
+            Top ayat (klik untuk tafsir)
           </span>
         </div>
-        <span>
+        <span className="font-mono text-[11px]">
           {hovered
             ? `${hovered.label} · (${hovered.x.toFixed(2)}, ${hovered.y.toFixed(2)})${
                 hovered.similarity !== null && hovered.type === "verse"
-                  ? ` · ${(hovered.similarity * 100).toFixed(1)}%`
+                  ? ` · cosine ${hovered.similarity.toFixed(4)}`
                   : ""
               }`
             : "Arahkan kursor ke titik untuk detail koordinat"}
@@ -171,4 +168,3 @@ export function ScatterPlot2D({
     </div>
   );
 }
-

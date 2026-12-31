@@ -150,7 +150,7 @@ export function ImportVersesModal({
     <Modal
       open={open}
       onClose={handleClose}
-      title={`Import Ayat Relevan — "${queryText}"`}
+      title={`Import ayat relevan: "${queryText}"`}
       description="Dukung format Qs.2:255 maupun 2:255 dari file Excel (.xlsx) aman atau teks langsung."
       maxWidthClass="max-w-xl"
     >

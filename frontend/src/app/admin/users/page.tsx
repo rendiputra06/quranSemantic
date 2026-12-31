@@ -1,17 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Plus, Trash2, UserCheck, UserX } from "lucide-react";
+import { Pencil, Plus, Trash2, UserCheck, UserX } from "lucide-react";
 import { Alert } from "@/components/ui/Alert";
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { Card, CardHeader } from "@/components/ui/Card";
 import { Input, Select } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
 import { apiFetch, ApiError } from "@/lib/api";
-import type { UserPublic } from "@/lib/types/api";
+import type { UpdateUserPayload, UserPublic } from "@/lib/types/api";
 import { formatDateTime } from "@/lib/utils";
 
 export default function AdminUsersPage() {
@@ -22,6 +20,7 @@ export default function AdminUsersPage() {
   const [error, setError] = useState<string | null>(null);
 
   const [createOpen, setCreateOpen] = useState(false);
+  const [editTarget, setEditTarget] = useState<UserPublic | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<UserPublic | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -31,6 +30,11 @@ export default function AdminUsersPage() {
     full_name: "",
     email: "",
     role: "user" as "admin" | "user",
+    password: "",
+  });
+
+  const [editForm, setEditForm] = useState({
+    full_name: "",
     password: "",
   });
 
@@ -66,7 +70,7 @@ export default function AdminUsersPage() {
         method: "POST",
         body: JSON.stringify(form),
       });
-      toast(`Pengguna "${form.username}" berhasil ditambahkan.`, "success");
+      toast(`Pengguna "${form.username}" ditambahkan.`, "success");
       setCreateOpen(false);
       setForm({
         username: "",
@@ -85,6 +89,46 @@ export default function AdminUsersPage() {
     }
   }
 
+  function openEditModal(target: UserPublic) {
+    setEditTarget(target);
+    setEditForm({ full_name: target.full_name || "", password: "" });
+    setFormError(null);
+  }
+
+  async function handleEditSave(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editTarget) return;
+    if (editForm.password && editForm.password.length < 10) {
+      setFormError("Password baru minimal 10 karakter.");
+      return;
+    }
+
+    const payload: UpdateUserPayload = {
+      full_name: editForm.full_name.trim(),
+    };
+    if (editForm.password.length >= 10) {
+      payload.password = editForm.password;
+    }
+
+    setSubmitting(true);
+    setFormError(null);
+    try {
+      await apiFetch<UserPublic>(`/admin/users/${editTarget.id}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      });
+      toast(`Akun "${editTarget.username}" diperbarui.`, "success");
+      setEditTarget(null);
+      await loadData();
+    } catch (err) {
+      setFormError(
+        err instanceof ApiError ? err.message : "Gagal memperbarui pengguna."
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   async function handleToggleActive(target: UserPublic) {
     try {
       await apiFetch<UserPublic>(`/admin/users/${target.id}`, {
@@ -92,7 +136,7 @@ export default function AdminUsersPage() {
         body: JSON.stringify({ is_active: !target.is_active }),
       });
       toast(
-        `Status "${target.username}" diperbarui menjadi ${!target.is_active ? "Aktif" : "Nonaktif"}.`,
+        `Status "${target.username}" diubah ke ${!target.is_active ? "aktif" : "nonaktif"}.`,
         "success"
       );
       await loadData();
@@ -112,7 +156,7 @@ export default function AdminUsersPage() {
         body: JSON.stringify({ role: nextRole }),
       });
       toast(
-        `Role "${target.username}" diubah menjadi ${nextRole.toUpperCase()}.`,
+        `Role "${target.username}" diubah menjadi ${nextRole}.`,
         "success"
       );
       await loadData();
@@ -131,7 +175,7 @@ export default function AdminUsersPage() {
       await apiFetch(`/admin/users/${deleteTarget.id}`, {
         method: "DELETE",
       });
-      toast(`Pengguna "${deleteTarget.username}" berhasil dihapus.`, "success");
+      toast(`Pengguna "${deleteTarget.username}" dihapus.`, "success");
       setDeleteTarget(null);
       await loadData();
     } catch (err) {
@@ -148,21 +192,21 @@ export default function AdminUsersPage() {
     <div className="space-y-6">
       {error && <Alert variant="error">{error}</Alert>}
 
-      <Card>
-        <CardHeader className="flex-wrap">
+      <section className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-5 py-3.5">
           <div>
             <h2 className="text-sm font-semibold text-[var(--text)]">
-              Daftar Pengguna Sistem
+              Daftar pengguna
             </h2>
-            <p className="text-xs text-[var(--text-muted)]">
-              Kelola hak akses admin/user dan status aktif akun.
+            <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+              Kelola role, status aktif, nama lengkap, dan reset password.
             </p>
           </div>
           <Button type="button" size="sm" onClick={() => setCreateOpen(true)}>
-            <Plus className="h-4 w-4" />
-            Tambah Pengguna
+            <Plus className="h-3.5 w-3.5" />
+            Tambah pengguna
           </Button>
-        </CardHeader>
+        </div>
 
         {loading ? (
           <div className="space-y-3 p-5">
@@ -172,55 +216,71 @@ export default function AdminUsersPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-[var(--border)] bg-[var(--surface-muted)]/60 text-xs text-[var(--text-muted)]">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-muted)]">
                 <tr>
-                  <th className="px-5 py-3 font-medium">Pengguna</th>
-                  <th className="px-5 py-3 font-medium">Email</th>
-                  <th className="px-5 py-3 font-medium">Role</th>
-                  <th className="px-5 py-3 font-medium">Status</th>
-                  <th className="px-5 py-3 font-medium">Login Terakhir</th>
-                  <th className="px-5 py-3 text-right font-medium">Aksi</th>
+                  <th className="px-5 py-2.5 font-semibold">Pengguna</th>
+                  <th className="px-4 py-2.5 font-semibold">Email</th>
+                  <th className="px-4 py-2.5 font-semibold">Role</th>
+                  <th className="px-4 py-2.5 font-semibold">Status</th>
+                  <th className="px-4 py-2.5 font-semibold">Login terakhir</th>
+                  <th className="px-5 py-2.5 text-right font-semibold">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border)]">
                 {users.map((u) => {
                   const isSelf = currentUser?.id === u.id;
                   return (
-                    <tr key={u.id} className="hover:bg-[var(--surface-muted)]/30">
+                    <tr
+                      key={u.id}
+                      className="hover:bg-[var(--surface-muted)]/40"
+                    >
                       <td className="px-5 py-3">
-                        <p className="font-medium text-[var(--text)]">
+                        <p className="text-sm font-medium text-[var(--text)]">
                           {u.username}
                           {isSelf && (
-                            <span className="ml-1.5 text-xs font-normal text-[var(--primary)]">
-                              (Anda)
+                            <span className="ml-1.5 font-mono text-[11px] font-normal text-[var(--primary)]">
+                              (anda)
                             </span>
                           )}
                         </p>
-                        <p className="text-xs text-[var(--text-muted)]">
+                        <p className="text-[11px] text-[var(--text-muted)]">
                           {u.full_name || "-"}
                         </p>
                       </td>
-                      <td className="px-5 py-3 text-xs text-[var(--text-muted)]">
+                      <td className="px-4 py-3 text-[var(--text-muted)]">
                         {u.email}
                       </td>
-                      <td className="px-5 py-3">
-                        <Badge
-                          variant={u.role === "admin" ? "emerald" : "slate"}
-                        >
-                          {u.role}
-                        </Badge>
+                      <td className="px-4 py-3 font-mono text-[11px] font-semibold text-[var(--text)]">
+                        {u.role}
                       </td>
-                      <td className="px-5 py-3">
-                        <Badge variant={u.is_active ? "teal" : "red"}>
+                      <td className="px-4 py-3">
+                        <span className="inline-flex items-center gap-1.5 text-[var(--text)]">
+                          <span
+                            className={
+                              u.is_active
+                                ? "h-2 w-2 rounded-full bg-emerald-500"
+                                : "h-2 w-2 rounded-full bg-red-500"
+                            }
+                          />
                           {u.is_active ? "Aktif" : "Nonaktif"}
-                        </Badge>
+                        </span>
                       </td>
-                      <td className="px-5 py-3 text-xs text-[var(--text-muted)]">
+                      <td className="px-4 py-3 text-[var(--text-muted)]">
                         {formatDateTime(u.last_login_at)}
                       </td>
                       <td className="px-5 py-3">
-                        <div className="flex items-center justify-end gap-1.5">
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => openEditModal(u)}
+                            title="Ubah nama atau reset password"
+                            aria-label={`Edit pengguna ${u.username}`}
+                          >
+                            <Pencil className="h-3.5 w-3.5 text-[var(--primary)]" />
+                          </Button>
                           <Button
                             type="button"
                             variant="outline"
@@ -232,8 +292,9 @@ export default function AdminUsersPage() {
                                 ? "Tidak dapat mengubah role sendiri"
                                 : "Ganti role"
                             }
+                            className="h-7 px-2 text-[11px]"
                           >
-                            {u.role === "admin" ? "Jadikan User" : "Jadikan Admin"}
+                            {u.role === "admin" ? "Ke user" : "Ke admin"}
                           </Button>
                           <Button
                             type="button"
@@ -244,11 +305,16 @@ export default function AdminUsersPage() {
                             title={
                               u.is_active ? "Nonaktifkan akun" : "Aktifkan akun"
                             }
+                            aria-label={
+                              u.is_active
+                                ? `Nonaktifkan ${u.username}`
+                                : `Aktifkan ${u.username}`
+                            }
                           >
                             {u.is_active ? (
-                              <UserX className="h-4 w-4 text-amber-600" />
+                              <UserX className="h-3.5 w-3.5 text-amber-600" />
                             ) : (
-                              <UserCheck className="h-4 w-4 text-emerald-600" />
+                              <UserCheck className="h-3.5 w-3.5 text-emerald-600" />
                             )}
                           </Button>
                           <Button
@@ -258,8 +324,9 @@ export default function AdminUsersPage() {
                             disabled={isSelf}
                             onClick={() => setDeleteTarget(u)}
                             title="Hapus pengguna"
+                            aria-label={`Hapus ${u.username}`}
                           >
-                            <Trash2 className="h-4 w-4 text-red-500" />
+                            <Trash2 className="h-3.5 w-3.5 text-red-500" />
                           </Button>
                         </div>
                       </td>
@@ -270,7 +337,7 @@ export default function AdminUsersPage() {
             </table>
           </div>
         )}
-      </Card>
+      </section>
 
       {/* Create User Modal */}
       <Modal
@@ -279,8 +346,8 @@ export default function AdminUsersPage() {
           setCreateOpen(false);
           setFormError(null);
         }}
-        title="Tambah Pengguna Baru"
-        description="Password wajib minimal 10 karakter dan di-hash dengan Argon2id."
+        title="Tambah pengguna"
+        description="Password minimal 10 karakter."
       >
         <form onSubmit={handleCreate} className="space-y-4">
           {formError && <Alert variant="error">{formError}</Alert>}
@@ -314,12 +381,12 @@ export default function AdminUsersPage() {
 
           <div>
             <label className="mb-1 block text-xs font-medium text-[var(--text)]">
-              Nama Lengkap
+              Nama lengkap
             </label>
             <Input
               value={form.full_name}
               onChange={(e) => setForm({ ...form, full_name: e.target.value })}
-              placeholder="Nama lengkap pengguna"
+              placeholder="Nama lengkap"
             />
           </div>
 
@@ -338,7 +405,7 @@ export default function AdminUsersPage() {
 
           <div>
             <label className="mb-1 block text-xs font-medium text-[var(--text)]">
-              Password (min. 10 karakter)
+              Password
             </label>
             <Input
               type="password"
@@ -359,7 +426,60 @@ export default function AdminUsersPage() {
               Batal
             </Button>
             <Button type="submit" disabled={submitting}>
-              {submitting ? "Menyimpan..." : "Simpan Pengguna"}
+              {submitting ? "Menyimpan..." : "Simpan"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Edit / Reset Password Modal */}
+      <Modal
+        open={Boolean(editTarget)}
+        onClose={() => {
+          setEditTarget(null);
+          setFormError(null);
+        }}
+        title={`Edit pengguna: ${editTarget?.username || ""}`}
+        description="Kosongkan password jika tidak ingin menggantinya."
+        maxWidthClass="max-w-md"
+      >
+        <form onSubmit={handleEditSave} className="space-y-4">
+          {formError && <Alert variant="error">{formError}</Alert>}
+          <div>
+            <label className="mb-1 block text-xs font-medium text-[var(--text)]">
+              Nama lengkap
+            </label>
+            <Input
+              value={editForm.full_name}
+              onChange={(e) =>
+                setEditForm({ ...editForm, full_name: e.target.value })
+              }
+              placeholder="Nama lengkap"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-[var(--text)]">
+              Password baru (opsional, min. 10 karakter)
+            </label>
+            <Input
+              type="password"
+              value={editForm.password}
+              onChange={(e) =>
+                setEditForm({ ...editForm, password: e.target.value })
+              }
+              placeholder="Biarkan kosong jika tetap"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setEditTarget(null)}
+            >
+              Batal
+            </Button>
+            <Button type="submit" disabled={submitting}>
+              {submitting ? "Menyimpan..." : "Simpan perubahan"}
             </Button>
           </div>
         </form>
@@ -369,13 +489,13 @@ export default function AdminUsersPage() {
       <Modal
         open={Boolean(deleteTarget)}
         onClose={() => setDeleteTarget(null)}
-        title="Konfirmasi Hapus Pengguna"
-        description="Tindakan ini permanen dan akan dicatat di audit keamanan."
+        title="Hapus pengguna?"
+        description="Tindakan ini permanen dan dicatat pada log audit."
         maxWidthClass="max-w-md"
       >
         <p className="text-sm text-[var(--text)]">
-          Yakin ingin menghapus akun{" "}
-          <strong>{deleteTarget?.username}</strong> ({deleteTarget?.email})?
+          Hapus akun <span className="font-semibold">{deleteTarget?.username}</span> (
+          {deleteTarget?.email})?
         </p>
         <div className="mt-5 flex justify-end gap-2">
           <Button
@@ -391,11 +511,10 @@ export default function AdminUsersPage() {
             disabled={submitting}
             onClick={handleDelete}
           >
-            {submitting ? "Menghapus..." : "Hapus Permanen"}
+            {submitting ? "Menghapus..." : "Hapus permanen"}
           </Button>
         </div>
       </Modal>
     </div>
   );
 }
-

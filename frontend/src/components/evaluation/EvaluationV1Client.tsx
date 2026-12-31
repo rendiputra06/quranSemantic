@@ -3,35 +3,23 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  BookOpen,
   ChevronDown,
   ChevronUp,
-  ClipboardList,
-  Clock,
   Download,
   Edit2,
-  Eye,
   FileJson,
-  FileSpreadsheet,
-  History,
-  Info,
   Loader2,
   Play,
   Plus,
-  RotateCcw,
   Search,
-  SlidersHorizontal,
   Trash2,
-  Trophy,
 } from "lucide-react";
 import { EvaluationLogsModal } from "@/components/evaluation/EvaluationLogsModal";
 import { FoundVersesModal } from "@/components/evaluation/FoundVersesModal";
 import { ImportVersesModal } from "@/components/evaluation/ImportVersesModal";
 import { RelevantVersesModal } from "@/components/evaluation/RelevantVersesModal";
 import { Alert } from "@/components/ui/Alert";
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { Card, CardContent, CardHeader } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toast";
@@ -49,29 +37,14 @@ import type {
 } from "@/lib/types/api";
 import { cn, formatDateTime } from "@/lib/utils";
 
-const METHOD_GROUPS: Array<{
-  id: string;
-  title: string;
-  items: Array<{ id: EvalMethodType; label: string }>;
-}> = [
-  {
-    id: "semantic",
-    title: "Model Semantik & Multi-View",
-    items: [
-      { id: "word2vec", label: "Word2Vec" },
-      { id: "fasttext", label: "FastText" },
-      { id: "glove", label: "GloVe" },
-      { id: "multiview", label: "Multi-View (3 Model)" },
-    ],
-  },
+const METHOD_ITEMS: Array<{ id: EvalMethodType; label: string }> = [
+  { id: "word2vec", label: "Word2Vec" },
+  { id: "fasttext", label: "FastText" },
+  { id: "glove", label: "GloVe" },
+  { id: "multiview", label: "Multi-View (3 Model)" },
 ];
 
-const ALL_METHOD_IDS: EvalMethodType[] = [
-  "word2vec",
-  "fasttext",
-  "glove",
-  "multiview",
-];
+const ALL_METHOD_IDS: EvalMethodType[] = METHOD_ITEMS.map((m) => m.id);
 
 const DEFAULT_THRESHOLDS = {
   word2vec: 0.35,
@@ -103,7 +76,6 @@ export function EvaluationV1Client() {
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [resetBusy, setResetBusy] = useState(false);
 
-  // Selected query data
   const [relevantRefs, setRelevantRefs] = useState<string[]>([]);
   const [relevantTotal, setRelevantTotal] = useState(0);
   const [loadingRelevant, setLoadingRelevant] = useState(false);
@@ -113,14 +85,12 @@ export function EvaluationV1Client() {
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
 
-  // Config state
   const [selectedMethods, setSelectedMethods] =
     useState<EvalMethodType[]>(ALL_METHOD_IDS);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [thresholds, setThresholds] = useState(DEFAULT_THRESHOLDS);
   const [resultLimit, setResultLimit] = useState(0);
 
-  // Modals
   const [detailOpen, setDetailOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [logsOpen, setLogsOpen] = useState(false);
@@ -199,7 +169,7 @@ export function EvaluationV1Client() {
         });
       })
       .catch(() => {
-        // Use built-in defaults
+        // Gunakan nilai default
       });
 
     loadQueries();
@@ -249,7 +219,7 @@ export function EvaluationV1Client() {
         method: "PATCH",
         body: JSON.stringify({ text: editQueryText.trim() }),
       });
-      toast("Query berhasil diperbarui.", "success");
+      toast("Query diperbarui.", "success");
       setEditingQuery(null);
       await loadQueries();
     } catch (err) {
@@ -312,15 +282,9 @@ export function EvaluationV1Client() {
     );
   }
 
-  function toggleGroup(groupItems: Array<{ id: EvalMethodType }>) {
-    const ids = groupItems.map((i) => i.id);
-    const allSelected = ids.every((id) => selectedMethods.includes(id));
-    setSelectedMethods((prev) =>
-      allSelected
-        ? prev.filter((id) => !ids.includes(id))
-        : Array.from(new Set([...prev, ...ids]))
-    );
-  }
+  const allMethodsSelected = ALL_METHOD_IDS.every((id) =>
+    selectedMethods.includes(id)
+  );
 
   async function handleRunEvaluation() {
     if (!selectedQuery) return;
@@ -345,11 +309,11 @@ export function EvaluationV1Client() {
       );
       setRunResult(res.data);
       if (res.data.saved) {
-        toast("Evaluasi selesai & disimpan ke database.", "success");
+        toast("Evaluasi selesai dan disimpan.", "success");
         await loadSelectedDetails(selectedQuery.id);
         await loadQueries();
       } else {
-        toast("Evaluasi selesai (mode simulasi publik).", "success");
+        toast("Evaluasi selesai (simulasi publik).", "success");
       }
     } catch (err) {
       setRunError(
@@ -360,7 +324,6 @@ export function EvaluationV1Client() {
     }
   }
 
-  // Unified display table rows (prefer latest live runResult, fallback to savedResults)
   const displayRows = useMemo(() => {
     if (runResult) {
       return {
@@ -384,9 +347,10 @@ export function EvaluationV1Client() {
         savedResults.reduce((s, r) => s + r.recall, 0) / savedResults.length;
       const avgF1 =
         savedResults.reduce((s, r) => s + r.f1, 0) / savedResults.length;
-      const latestTs = savedResults.reduce((max, r) =>
-        r.evaluated_at > max ? r.evaluated_at : max
-      , savedResults[0].evaluated_at);
+      const latestTs = savedResults.reduce(
+        (max, r) => (r.evaluated_at > max ? r.evaluated_at : max),
+        savedResults[0].evaluated_at
+      );
       return {
         isLive: false,
         evaluatedAt: latestTs,
@@ -429,38 +393,36 @@ export function EvaluationV1Client() {
 
   function handleExportCsv() {
     if (!displayRows || !selectedQuery) return;
-    const headers = [
-      "Metode",
-      "Threshold",
-      "TP",
-      "FP",
-      "FN",
-      "Precision",
-      "Recall",
-      "F1",
-      "Waktu (ms)",
-      "Total Ditemukan",
-      "Total Relevan",
-      "Status/Error",
-    ];
-    const rows = displayRows.items.map((r) => [
-      r.label,
-      r.threshold_used !== null ? r.threshold_used.toFixed(2) : "-",
-      r.error ? "-" : r.true_positive,
-      r.error ? "-" : r.false_positive,
-      r.error ? "-" : r.false_negative,
-      r.error ? "-" : r.precision.toFixed(4),
-      r.error ? "-" : r.recall.toFixed(4),
-      r.error ? "-" : r.f1.toFixed(4),
-      r.error ? "-" : r.exec_time_ms.toFixed(2),
-      r.error ? "-" : r.total_found,
-      r.total_relevant,
-      r.error || "OK",
-    ]);
     exportResultsAsCsv(
       `evaluasi_v1_${selectedQuery.text.replace(/\s+/g, "_")}.csv`,
-      headers,
-      rows
+      [
+        "Metode",
+        "Threshold",
+        "TP",
+        "FP",
+        "FN",
+        "Precision",
+        "Recall",
+        "F1",
+        "Waktu (ms)",
+        "Total Ditemukan",
+        "Total Relevan",
+        "Status/Error",
+      ],
+      displayRows.items.map((r) => [
+        r.label,
+        r.threshold_used !== null ? r.threshold_used.toFixed(2) : "-",
+        r.error ? "-" : r.true_positive,
+        r.error ? "-" : r.false_positive,
+        r.error ? "-" : r.false_negative,
+        r.error ? "-" : r.precision.toFixed(4),
+        r.error ? "-" : r.recall.toFixed(4),
+        r.error ? "-" : r.f1.toFixed(4),
+        r.error ? "-" : r.exec_time_ms.toFixed(2),
+        r.error ? "-" : r.total_found,
+        r.total_relevant,
+        r.error || "OK",
+      ])
     );
   }
 
@@ -494,703 +456,657 @@ export function EvaluationV1Client() {
 
   return (
     <div className="space-y-6">
-      {/* Intro Header */}
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+      <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-[var(--text)]">
-            Evaluasi Pencarian — Versi 1 (Dasar)
+            Evaluasi V1 (Dasar)
           </h1>
           <p className="mt-1 text-sm text-[var(--text-muted)]">
-            Bandingkan performa model Semantik (Word2Vec, FastText, GloVe) dan
-            Multi-View (3 Model) dengan metrik Precision, Recall, dan F1-Score.
+            Uji Precision, Recall, dan F1-Score pada Word2Vec, FastText, GloVe,
+            dan Multi-View.
           </p>
         </div>
         {!isAdmin && (
           <Link
             href="/login?next=/evaluation"
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-medium text-[var(--text)] hover:bg-[var(--surface-muted)]"
+            className="text-xs font-medium text-[var(--primary)] underline-offset-4 hover:underline"
           >
-            <Info className="h-3.5 w-3.5 text-[var(--primary)]" />
-            Mode Publik · Login Admin untuk Simpan &amp; Kelola Dataset
+            Login admin untuk simpan &amp; ubah dataset
           </Link>
         )}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12">
-        {/* Left Column: Query List */}
-        <div className="lg:col-span-4">
-          <Card className="h-full">
-            <CardHeader>
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--text)]">
-                  <ClipboardList className="h-4 w-4 text-[var(--primary)]" />
-                  Query Evaluasi
-                </h2>
-                <Badge variant="emerald">{queries.length}</Badge>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {isAdmin && (
-                <form onSubmit={handleCreateQuery} className="flex gap-2">
-                  <Input
-                    value={newQueryText}
-                    onChange={(e) => setNewQueryText(e.target.value)}
-                    placeholder="Query baru (misal: taqwa)"
-                    aria-label="Tambah query evaluasi baru"
-                    className="h-9 text-sm"
-                  />
-                  <Button
-                    type="submit"
-                    size="sm"
-                    disabled={creatingQuery || !newQueryText.trim()}
-                    className="h-9 shrink-0"
-                  >
-                    {creatingQuery ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Plus className="h-4 w-4" />
-                    )}
-                    Tambah
-                  </Button>
-                </form>
-              )}
+        {/* Left Query List */}
+        <aside className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 lg:col-span-4 lg:self-start">
+          <div className="mb-3 flex items-baseline justify-between">
+            <h2 className="text-sm font-semibold text-[var(--text)]">
+              Query evaluasi
+            </h2>
+            <span className="font-mono text-xs text-[var(--text-muted)]">
+              {queries.length}
+            </span>
+          </div>
 
-              <div className="relative">
-                <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+          <div className="space-y-2.5">
+            {isAdmin && (
+              <form onSubmit={handleCreateQuery} className="flex gap-2">
                 <Input
-                  value={querySearch}
-                  onChange={(e) => setQuerySearch(e.target.value)}
-                  placeholder="Filter daftar query..."
-                  aria-label="Filter daftar query"
-                  className="h-9 pl-8 text-xs"
+                  value={newQueryText}
+                  onChange={(e) => setNewQueryText(e.target.value)}
+                  placeholder="Tambah query (mis. taqwa)"
+                  aria-label="Tambah query evaluasi baru"
+                  className="h-9 text-xs"
                 />
-              </div>
-
-              <div className="max-h-[460px] space-y-1.5 overflow-y-auto pr-1">
-                {loadingQueries ? (
-                  <div className="flex items-center justify-center py-8 text-xs text-[var(--text-muted)]">
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Memuat query...
-                  </div>
-                ) : filteredQueries.length === 0 ? (
-                  <p className="py-6 text-center text-xs text-[var(--text-muted)]">
-                    {queries.length === 0
-                      ? "Belum ada query evaluasi."
-                      : "Tidak ada query yang cocok."}
-                  </p>
-                ) : (
-                  filteredQueries.map((q) => {
-                    const active = q.id === selectedId;
-                    return (
-                      <div
-                        key={q.id}
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => setSelectedId(q.id)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            setSelectedId(q.id);
-                          }
-                        }}
-                        className={cn(
-                          "group flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left transition-colors cursor-pointer",
-                          active
-                            ? "border-[var(--primary)] bg-[var(--primary-soft)]"
-                            : "border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-muted)]"
-                        )}
-                      >
-                        <div className="min-w-0 flex-1">
-                          <p
-                            className={cn(
-                              "truncate text-sm font-medium",
-                              active
-                                ? "text-[var(--primary)]"
-                                : "text-[var(--text)]"
-                            )}
-                          >
-                            {q.text}
-                          </p>
-                          <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-                            {q.relevant_count} ayat relevan
-                            {q.last_evaluated_at ? " · sudah diuji" : ""}
-                          </p>
-                        </div>
-
-                        {isAdmin && (
-                          <div className="flex shrink-0 items-center gap-1">
-                            <button
-                              type="button"
-                              aria-label={`Edit query ${q.text}`}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setEditingQuery(q);
-                                setEditQueryText(q.text);
-                              }}
-                              className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface)] hover:text-[var(--primary)] cursor-pointer"
-                            >
-                              <Edit2 className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              aria-label={`Hapus query ${q.text}`}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setDeletingQuery(q);
-                              }}
-                              className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30 dark:hover:text-red-400 cursor-pointer"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Right Column: Ground Truth + Run Config + Results */}
-        <div className="space-y-5 lg:col-span-8">
-          {/* Card 1: Ayat Relevan */}
-          <Card>
-            <CardHeader>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--text)]">
-                  <BookOpen className="h-4 w-4 text-[var(--primary)]" />
-                  Ayat Relevan (Ground Truth)
-                  {selectedQuery && (
-                    <span className="font-normal text-[var(--text-muted)]">
-                      — &ldquo;{selectedQuery.text}&rdquo;
-                    </span>
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={creatingQuery || !newQueryText.trim()}
+                  className="h-9 shrink-0"
+                >
+                  {creatingQuery ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Plus className="h-3.5 w-3.5" />
                   )}
-                </h2>
-                <Badge variant="teal">{relevantTotal} ayat</Badge>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {!selectedQuery ? (
-                <p className="text-xs text-[var(--text-muted)]">
-                  Pilih query evaluasi di panel kiri untuk melihat ayat relevan
-                  dan menjalankan benchmark.
-                </p>
-              ) : loadingRelevant ? (
-                <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  Memuat ayat relevan...
+                  Tambah
+                </Button>
+              </form>
+            )}
+
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+              <Input
+                value={querySearch}
+                onChange={(e) => setQuerySearch(e.target.value)}
+                placeholder="Saring query..."
+                aria-label="Filter daftar query"
+                className="h-8 pl-8 text-xs"
+              />
+            </div>
+
+            <div className="max-h-[460px] divide-y divide-[var(--border)] overflow-y-auto border-t border-[var(--border)]">
+              {loadingQueries ? (
+                <div className="flex items-center justify-center py-8 text-xs text-[var(--text-muted)]">
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Memuat...
                 </div>
-              ) : relevantRefs.length === 0 ? (
-                <p className="text-xs text-[var(--text-muted)]">
-                  Belum ada ayat relevan untuk query ini.{" "}
-                  {isAdmin
-                    ? "Tambahkan melalui Detail Ayat Relevan atau Import Excel / Teks."
-                    : "Login sebagai admin untuk menambahkan dataset ground truth."}
+              ) : filteredQueries.length === 0 ? (
+                <p className="py-6 text-center text-xs text-[var(--text-muted)]">
+                  {queries.length === 0
+                    ? "Belum ada query evaluasi."
+                    : "Tidak ada query yang cocok."}
                 </p>
               ) : (
-                <div className="flex flex-wrap gap-1.5">
-                  {relevantRefs.slice(0, 30).map((ref) => (
-                    <button
-                      key={ref}
-                      type="button"
-                      onClick={() => setDetailOpen(true)}
-                      className="rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-xs font-medium text-emerald-700 hover:bg-emerald-100 dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-300 cursor-pointer"
+                filteredQueries.map((q) => {
+                  const active = q.id === selectedId;
+                  return (
+                    <div
+                      key={q.id}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setSelectedId(q.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSelectedId(q.id);
+                        }
+                      }}
+                      className={cn(
+                        "flex items-center justify-between gap-2 px-2 py-2.5 text-left transition-colors cursor-pointer",
+                        active
+                          ? "bg-[var(--primary-soft)]/70"
+                          : "hover:bg-[var(--surface-muted)]/60"
+                      )}
                     >
-                      {ref}
-                    </button>
-                  ))}
-                  {relevantRefs.length > 30 && (
-                    <button
-                      type="button"
-                      onClick={() => setDetailOpen(true)}
-                      className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 py-0.5 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
-                    >
-                      ... dan {relevantRefs.length - 30} ayat lain
-                    </button>
-                  )}
-                </div>
-              )}
+                      <div className="min-w-0 flex-1">
+                        <p
+                          className={cn(
+                            "truncate text-sm font-medium",
+                            active
+                              ? "text-[var(--primary)]"
+                              : "text-[var(--text)]"
+                          )}
+                        >
+                          {q.text}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                          {q.relevant_count} ayat relevan
+                          {q.last_evaluated_at ? " · sudah diuji" : ""}
+                        </p>
+                      </div>
 
-              {selectedQuery && (
-                <div className="flex flex-wrap gap-2 border-t border-[var(--border)] pt-3">
-                  <Button
+                      {isAdmin && (
+                        <div className="flex shrink-0 items-center gap-0.5">
+                          <button
+                            type="button"
+                            aria-label={`Edit query ${q.text}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setEditingQuery(q);
+                              setEditQueryText(q.text);
+                            }}
+                            className="rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface)] hover:text-[var(--primary)] cursor-pointer"
+                          >
+                            <Edit2 className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Hapus query ${q.text}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDeletingQuery(q);
+                            }}
+                            className="rounded-md p-1.5 text-[var(--text-muted)] hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30 dark:hover:text-red-400 cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </aside>
+
+        {/* Right Column */}
+        <div className="space-y-5 lg:col-span-8">
+          {/* Ground Truth Panel */}
+          <section className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-sm font-semibold text-[var(--text)]">
+                Ayat relevan
+                {selectedQuery ? `: "${selectedQuery.text}"` : ""}
+              </h2>
+              <span className="font-mono text-xs text-[var(--text-muted)]">
+                {relevantTotal} ayat
+              </span>
+            </div>
+
+            {!selectedQuery ? (
+              <p className="text-xs text-[var(--text-muted)]">
+                Pilih query di panel kiri untuk melihat ayat relevan dan
+                menjalankan evaluasi.
+              </p>
+            ) : loadingRelevant ? (
+              <p className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Memuat ayat relevan...
+              </p>
+            ) : relevantRefs.length === 0 ? (
+              <p className="text-xs text-[var(--text-muted)]">
+                Belum ada ayat relevan untuk query ini.{" "}
+                {isAdmin
+                  ? "Tambahkan lewat Detail ayat atau Import."
+                  : "Login sebagai admin untuk menambah ground truth."}
+              </p>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {relevantRefs.slice(0, 30).map((ref) => (
+                  <button
+                    key={ref}
                     type="button"
-                    variant="outline"
-                    size="sm"
                     onClick={() => setDetailOpen(true)}
+                    className="rounded border border-[var(--border)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-muted)] hover:border-[var(--primary)] hover:text-[var(--primary)] cursor-pointer"
                   >
-                    <Eye className="h-3.5 w-3.5" />
-                    Detail Ayat Relevan
-                  </Button>
-                  <Button
+                    {ref}
+                  </button>
+                ))}
+                {relevantRefs.length > 30 && (
+                  <button
                     type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setLogsOpen(true)}
+                    onClick={() => setDetailOpen(true)}
+                    className="rounded border border-[var(--border)] px-2 py-0.5 text-[11px] text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
                   >
-                    <History className="h-3.5 w-3.5" />
-                    Log Perubahan
-                  </Button>
-                  {isAdmin && (
-                    <>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setImportOpen(true)}
-                      >
-                        <FileSpreadsheet className="h-3.5 w-3.5 text-[var(--primary)]" />
-                        Import Excel / Teks
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={relevantTotal === 0}
-                        onClick={() => setConfirmResetOpen(true)}
-                        className="text-amber-700 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-950/30"
-                      >
-                        <RotateCcw className="h-3.5 w-3.5" />
-                        Reset Ayat Relevan
-                      </Button>
-                    </>
-                  )}
-                </div>
-              )}
-            </CardContent>
-          </Card>
+                    +{relevantRefs.length - 30} lainnya
+                  </button>
+                )}
+              </div>
+            )}
 
-          {/* Card 2: Konfigurasi & Jalankan Evaluasi */}
+            {selectedQuery && (
+              <div className="flex flex-wrap gap-2 border-t border-[var(--border)] pt-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setDetailOpen(true)}
+                >
+                  Detail ayat
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setLogsOpen(true)}
+                >
+                  Log perubahan
+                </Button>
+                {isAdmin && (
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setImportOpen(true)}
+                    >
+                      Import Excel / teks
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={relevantTotal === 0}
+                      onClick={() => setConfirmResetOpen(true)}
+                      className="text-amber-700 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-950/30"
+                    >
+                      Reset ayat
+                    </Button>
+                  </>
+                )}
+              </div>
+            )}
+          </section>
+
+          {/* Config Panel */}
           {selectedQuery && (
-            <Card>
-              <CardHeader>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--text)]">
-                    <SlidersHorizontal className="h-4 w-4 text-[var(--primary)]" />
-                    Pilih Metode &amp; Jalankan Evaluasi
-                  </h2>
+            <section className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-[var(--text)]">
+                  Metode evaluasi
+                </h2>
+                <div className="flex items-center gap-4 text-xs">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedMethods(allMethodsSelected ? [] : ALL_METHOD_IDS)
+                    }
+                    className="font-medium text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
+                  >
+                    {allMethodsSelected ? "Kosongkan" : "Pilih semua"}
+                  </button>
                   <button
                     type="button"
                     onClick={() => setShowAdvanced((v) => !v)}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-[var(--primary)] hover:underline cursor-pointer"
+                    className="inline-flex items-center gap-1 font-medium text-[var(--primary)] hover:underline cursor-pointer"
                   >
                     {showAdvanced ? (
                       <ChevronUp className="h-3.5 w-3.5" />
                     ) : (
                       <ChevronDown className="h-3.5 w-3.5" />
                     )}
-                    Threshold &amp; Batas Hasil
+                    Threshold &amp; batas hasil
                   </button>
                 </div>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid gap-4">
-                  {METHOD_GROUPS.map((group) => {
-                    const allChecked = group.items.every((i) =>
-                      selectedMethods.includes(i.id)
-                    );
-                    return (
-                      <div
-                        key={group.id}
-                        className="rounded-xl border border-[var(--border)] bg-[var(--bg)]/50 p-3 space-y-2.5"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-[var(--text)]">
-                            {group.title}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => toggleGroup(group.items)}
-                            className="text-[11px] font-medium text-[var(--primary)] hover:underline cursor-pointer"
-                          >
-                            {allChecked ? "Unselect All" : "Select All"}
-                          </button>
-                        </div>
-                        <div className="space-y-1.5">
-                          {group.items.map((item) => (
-                            <label
-                              key={item.id}
-                              className="flex cursor-pointer items-center gap-2 text-xs text-[var(--text)]"
-                            >
-                              <input
-                                type="checkbox"
-                                checked={selectedMethods.includes(item.id)}
-                                onChange={() => toggleMethod(item.id)}
-                                className="h-3.5 w-3.5 rounded accent-emerald-600"
-                              />
-                              <span>{item.label}</span>
-                            </label>
-                          ))}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+              </div>
 
-                {showAdvanced && (
-                  <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/40 p-4 space-y-4">
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      {(
-                        [
-                          ["word2vec", "Threshold Word2Vec"],
-                          ["fasttext", "Threshold FastText"],
-                          ["glove", "Threshold GloVe"],
-                          ["multiview", "Threshold Multi-View"],
-                        ] as const
-                      ).map(([key, label]) => (
-                        <div key={key} className="space-y-1">
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="font-medium text-[var(--text)]">
-                              {label}
-                            </span>
-                            <span className="rounded bg-[var(--primary-soft)] px-1.5 py-0.5 font-mono font-semibold text-[var(--primary)]">
-                              {thresholds[key].toFixed(2)}
-                            </span>
-                          </div>
-                          <input
-                            type="range"
-                            min={0.1}
-                            max={0.9}
-                            step={0.05}
-                            value={thresholds[key]}
-                            onChange={(e) =>
-                              setThresholds((prev) => ({
-                                ...prev,
-                                [key]: Number(e.target.value),
-                              }))
-                            }
-                            className="h-2 w-full cursor-pointer accent-emerald-600"
-                          />
-                        </div>
-                      ))}
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-3 border-t border-[var(--border)] pt-3">
-                      <label
-                        htmlFor="eval-result-limit"
-                        className="text-xs font-medium text-[var(--text)]"
-                      >
-                        Batas Hasil (0 = Tanpa Batas):
-                      </label>
-                      <Input
-                        id="eval-result-limit"
-                        type="number"
-                        min={0}
-                        max={500}
-                        value={resultLimit}
-                        onChange={(e) =>
-                          setResultLimit(
-                            Math.max(0, Math.min(500, Number(e.target.value) || 0))
-                          )
-                        }
-                        className="h-8 w-24 text-xs"
-                      />
-                    </div>
-                  </div>
-                )}
-
-                {runError && <Alert variant="error">{runError}</Alert>}
-
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-xs text-[var(--text-muted)]">
-                    {selectedMethods.length} metode dipilih
-                    {isAdmin
-                      ? " · hasil akan otomatis disimpan & dicatat di log."
-                      : " · hasil uji tidak disimpan ke database."}
-                  </p>
-                  <Button
-                    type="button"
-                    disabled={
-                      running ||
-                      relevantTotal === 0 ||
-                      selectedMethods.length === 0
-                    }
-                    onClick={handleRunEvaluation}
+              <div className="flex flex-wrap gap-x-5 gap-y-2">
+                {METHOD_ITEMS.map((item) => (
+                  <label
+                    key={item.id}
+                    className="flex cursor-pointer items-center gap-2 text-xs text-[var(--text)]"
                   >
-                    {running ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Play className="h-4 w-4" />
-                    )}
-                    Jalankan Evaluasi
-                  </Button>
+                    <input
+                      type="checkbox"
+                      checked={selectedMethods.includes(item.id)}
+                      onChange={() => toggleMethod(item.id)}
+                      className="h-3.5 w-3.5 rounded accent-emerald-600"
+                    />
+                    {item.label}
+                  </label>
+                ))}
+              </div>
+
+              {showAdvanced && (
+                <div className="space-y-4 border-t border-[var(--border)] pt-4">
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    {(
+                      [
+                        ["word2vec", "Word2Vec"],
+                        ["fasttext", "FastText"],
+                        ["glove", "GloVe"],
+                        ["multiview", "Multi-View"],
+                      ] as const
+                    ).map(([key, label]) => (
+                      <div key={key} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-[var(--text-muted)]">{label}</span>
+                          <span className="font-mono font-semibold text-[var(--text)]">
+                            {thresholds[key].toFixed(2)}
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0.1}
+                          max={0.9}
+                          step={0.05}
+                          value={thresholds[key]}
+                          onChange={(e) =>
+                            setThresholds((prev) => ({
+                              ...prev,
+                              [key]: Number(e.target.value),
+                            }))
+                          }
+                          className="h-2 w-full cursor-pointer accent-emerald-600"
+                        />
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3 border-t border-[var(--border)] pt-3">
+                    <label
+                      htmlFor="eval-result-limit"
+                      className="text-xs text-[var(--text-muted)]"
+                    >
+                      Batas hasil (0 = tanpa batas)
+                    </label>
+                    <Input
+                      id="eval-result-limit"
+                      type="number"
+                      min={0}
+                      max={500}
+                      value={resultLimit}
+                      onChange={(e) =>
+                        setResultLimit(
+                          Math.max(0, Math.min(500, Number(e.target.value) || 0))
+                        )
+                      }
+                      className="h-8 w-24 text-xs"
+                    />
+                  </div>
                 </div>
-              </CardContent>
-            </Card>
+              )}
+
+              {runError && <Alert variant="error">{runError}</Alert>}
+
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-3">
+                <p className="text-xs text-[var(--text-muted)]">
+                  {selectedMethods.length} metode dipilih
+                  {isAdmin
+                    ? " · hasil disimpan otomatis."
+                    : " · simulasi publik (tidak disimpan)."}
+                </p>
+                <Button
+                  type="button"
+                  disabled={
+                    running ||
+                    relevantTotal === 0 ||
+                    selectedMethods.length === 0
+                  }
+                  onClick={handleRunEvaluation}
+                >
+                  {running ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Play className="h-4 w-4" />
+                  )}
+                  Jalankan evaluasi
+                </Button>
+              </div>
+            </section>
           )}
 
-          {/* Card 3: Hasil Evaluasi */}
-          <Card>
-            <CardHeader>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h2 className="text-sm font-semibold text-[var(--text)]">
-                    Hasil Evaluasi
-                  </h2>
-                  {displayRows && (
-                    <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                      {displayRows.isLive
-                        ? displayRows.savedFlag
-                          ? "Hasil terbaru (tersimpan ke database)"
-                          : "Hasil simulasi publik (belum disimpan)"
-                        : displayRows.evaluatedAt
-                        ? `Hasil tersimpan terakhir: ${formatDateTime(displayRows.evaluatedAt)}`
-                        : "Hasil tersimpan"}
-                    </p>
-                  )}
-                </div>
+          {/* Results Panel */}
+          <section className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold text-[var(--text)]">
+                  Hasil evaluasi
+                </h2>
                 {displayRows && (
-                  <div className="flex items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={handleExportCsv}
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      CSV (Excel)
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={handleExportJson}
-                    >
-                      <FileJson className="h-3.5 w-3.5" />
-                      JSON
-                    </Button>
-                  </div>
+                  <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                    {displayRows.isLive
+                      ? displayRows.savedFlag
+                        ? "Disimpan ke database"
+                        : "Simulasi publik (belum disimpan)"
+                      : displayRows.evaluatedAt
+                        ? `Tersimpan: ${formatDateTime(displayRows.evaluatedAt)}`
+                        : "Tersimpan"}
+                  </p>
                 )}
               </div>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {!displayRows ? (
-                <p className="py-6 text-center text-xs text-[var(--text-muted)]">
-                  Belum ada hasil evaluasi. Pilih query dan klik{" "}
-                  <strong>Jalankan Evaluasi</strong>.
-                </p>
-              ) : (
-                <>
-                  {/* KPI Summary */}
-                  <div className="grid gap-3 sm:grid-cols-4">
-                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 dark:border-emerald-800/60 dark:bg-emerald-950/30">
-                      <p className="flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
-                        <Trophy className="h-3.5 w-3.5" />
-                        Metode Terbaik
-                      </p>
-                      <p className="mt-1 truncate text-xs font-bold text-[var(--text)]">
-                        {displayRows.summary.best_label || "-"}
-                      </p>
-                      <p className="font-mono text-xs text-emerald-700 dark:text-emerald-300">
-                        F1:{" "}
-                        {displayRows.summary.best_f1 !== null
-                          ? displayRows.summary.best_f1.toFixed(4)
-                          : "-"}
-                      </p>
-                    </div>
-                    <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)]/60 p-3">
-                      <p className="text-[11px] text-[var(--text-muted)]">
-                        Rata-rata Precision
-                      </p>
-                      <p className="mt-1 font-mono text-lg font-bold text-[var(--text)]">
-                        {displayRows.summary.avg_precision !== null
-                          ? displayRows.summary.avg_precision.toFixed(4)
-                          : "-"}
-                      </p>
-                    </div>
-                    <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)]/60 p-3">
-                      <p className="text-[11px] text-[var(--text-muted)]">
-                        Rata-rata Recall
-                      </p>
-                      <p className="mt-1 font-mono text-lg font-bold text-[var(--text)]">
-                        {displayRows.summary.avg_recall !== null
-                          ? displayRows.summary.avg_recall.toFixed(4)
-                          : "-"}
-                      </p>
-                    </div>
-                    <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)]/60 p-3">
-                      <p className="text-[11px] text-[var(--text-muted)]">
-                        Rata-rata F1-Score
-                      </p>
-                      <p className="mt-1 font-mono text-lg font-bold text-[var(--primary)]">
-                        {displayRows.summary.avg_f1 !== null
-                          ? displayRows.summary.avg_f1.toFixed(4)
-                          : "-"}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Results Table */}
-                  <div className="overflow-x-auto rounded-xl border border-[var(--border)]">
-                    <table className="w-full text-left text-xs">
-                      <thead className="bg-[var(--surface-muted)] text-[var(--text-muted)]">
-                        <tr>
-                          <th className="px-3 py-2.5 font-semibold">Metode</th>
-                          <th className="px-3 py-2.5 text-center font-semibold">
-                            Threshold
-                          </th>
-                          <th className="px-2.5 py-2.5 text-right font-semibold">
-                            TP
-                          </th>
-                          <th className="px-2.5 py-2.5 text-right font-semibold">
-                            FP
-                          </th>
-                          <th className="px-2.5 py-2.5 text-right font-semibold">
-                            FN
-                          </th>
-                          <th className="px-3 py-2.5 text-right font-semibold">
-                            Precision
-                          </th>
-                          <th className="px-3 py-2.5 text-right font-semibold">
-                            Recall
-                          </th>
-                          <th className="px-3 py-2.5 text-right font-semibold">
-                            F1
-                          </th>
-                          <th className="px-3 py-2.5 text-right font-semibold">
-                            Waktu
-                          </th>
-                          <th className="px-3 py-2.5 text-right font-semibold">
-                            Ditemukan
-                          </th>
-                          <th className="px-3 py-2.5 text-center font-semibold">
-                            Ayat
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[var(--border)]">
-                        {displayRows.items.map((r) => {
-                          const isBest =
-                            !r.error &&
-                            displayRows.summary.best_method === r.method;
-                          return (
-                            <tr
-                              key={r.method}
-                              className={cn(
-                                isBest
-                                  ? "bg-emerald-50/70 font-semibold dark:bg-emerald-950/30"
-                                  : "hover:bg-[var(--surface-muted)]/30"
-                              )}
-                            >
-                              <td className="px-3 py-2.5 text-[var(--text)]">
-                                <div className="flex items-center gap-1.5">
-                                  <span>{r.label}</span>
-                                  {isBest && (
-                                    <Badge variant="emerald">Terbaik</Badge>
-                                  )}
-                                </div>
-                                {r.error && (
-                                  <p className="mt-0.5 text-[11px] font-normal text-red-600 dark:text-red-400">
-                                    {r.error}
-                                  </p>
-                                )}
-                              </td>
-                              <td className="px-3 py-2.5 text-center font-mono text-[var(--text-muted)]">
-                                {r.threshold_used !== null
-                                  ? r.threshold_used.toFixed(2)
-                                  : "-"}
-                              </td>
-                              {r.error ? (
-                                <td
-                                  colSpan={9}
-                                  className="px-3 py-2.5 text-center text-[11px] font-normal text-[var(--text-muted)]"
-                                >
-                                  Dilewati karena error model
-                                </td>
-                              ) : (
-                                <>
-                                  <td className="px-2.5 py-2.5 text-right font-mono text-emerald-700 dark:text-emerald-400">
-                                    {r.true_positive}
-                                  </td>
-                                  <td className="px-2.5 py-2.5 text-right font-mono text-[var(--text-muted)]">
-                                    {r.false_positive}
-                                  </td>
-                                  <td className="px-2.5 py-2.5 text-right font-mono text-amber-700 dark:text-amber-400">
-                                    {r.false_negative}
-                                  </td>
-                                  <td className="px-3 py-2.5 text-right font-mono">
-                                    {r.precision.toFixed(4)}
-                                  </td>
-                                  <td className="px-3 py-2.5 text-right font-mono">
-                                    {r.recall.toFixed(4)}
-                                  </td>
-                                  <td className="px-3 py-2.5 text-right font-mono text-[var(--primary)]">
-                                    {r.f1.toFixed(4)}
-                                  </td>
-                                  <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono text-[var(--text-muted)]">
-                                    <span className="inline-flex items-center gap-0.5">
-                                      <Clock className="h-3 w-3" />
-                                      {r.exec_time_ms.toFixed(1)} ms
-                                    </span>
-                                  </td>
-                                  <td className="px-3 py-2.5 text-right font-mono">
-                                    {r.total_found}
-                                  </td>
-                                  <td className="px-3 py-2.5 text-center">
-                                    {r.liveRef ? (
-                                      <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={() =>
-                                          setFoundModalResult(r.liveRef)
-                                        }
-                                        className="h-7 px-2.5 text-[11px]"
-                                      >
-                                        Lihat
-                                      </Button>
-                                    ) : (
-                                      <span className="text-[10px] text-[var(--text-muted)]">
-                                        Jalankan ulang
-                                      </span>
-                                    )}
-                                  </td>
-                                </>
-                              )}
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                </>
+              {displayRows && (
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleExportCsv}
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    CSV
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleExportJson}
+                  >
+                    <FileJson className="h-3.5 w-3.5" />
+                    JSON
+                  </Button>
+                </div>
               )}
-            </CardContent>
-          </Card>
+            </div>
 
-          {/* Card 4: Teori Evaluasi */}
-          <Card className="border-emerald-200/70 bg-emerald-50/40 dark:border-emerald-900/50 dark:bg-emerald-950/20">
-            <CardContent className="space-y-2 text-xs text-[var(--text-muted)]">
-              <p className="font-semibold text-[var(--primary)]">
-                Teori Evaluasi Pencarian (Information Retrieval)
+            {!displayRows ? (
+              <p className="py-6 text-center text-xs text-[var(--text-muted)]">
+                Belum ada hasil. Pilih query dan klik Jalankan evaluasi.
               </p>
-              <ul className="list-disc space-y-1 pl-4">
-                <li>
-                  <strong className="text-[var(--text)]">Precision</strong> = TP
-                  / (TP + FP) — proporsi ayat yang ditemukan benar dari seluruh
-                  hasil yang dikembalikan.
-                </li>
-                <li>
-                  <strong className="text-[var(--text)]">Recall</strong> = TP /
-                  (TP + FN) — proporsi ayat relevan yang berhasil ditemukan dari
-                  seluruh ground truth.
-                </li>
-                <li>
-                  <strong className="text-[var(--text)]">F1-Score</strong> = 2 ×
-                  (Precision × Recall) / (Precision + Recall) — rata-rata
-                  harmonis Precision dan Recall.
-                </li>
-              </ul>
-              <p className="pt-1">
-                <strong>TP</strong>: True Positive (relevan &amp; ditemukan) ·{" "}
-                <strong>FP</strong>: False Positive (tidak relevan namun
-                ditemukan) · <strong>FN</strong>: False Negative (relevan namun
-                tidak ditemukan).
-              </p>
-            </CardContent>
-          </Card>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 divide-y divide-[var(--border)] rounded-xl border border-[var(--border)] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+                  <div className="p-3">
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      F1 tertinggi
+                    </p>
+                    <p className="mt-0.5 font-mono text-base font-bold text-[var(--primary)]">
+                      {displayRows.summary.best_f1 !== null
+                        ? displayRows.summary.best_f1.toFixed(4)
+                        : "-"}
+                    </p>
+                    <p className="truncate text-[11px] text-[var(--text-muted)]">
+                      {displayRows.summary.best_label || "-"}
+                    </p>
+                  </div>
+                  <div className="p-3">
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      Rata-rata Precision
+                    </p>
+                    <p className="mt-0.5 font-mono text-base font-bold text-[var(--text)]">
+                      {displayRows.summary.avg_precision !== null
+                        ? displayRows.summary.avg_precision.toFixed(4)
+                        : "-"}
+                    </p>
+                  </div>
+                  <div className="p-3">
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      Rata-rata Recall
+                    </p>
+                    <p className="mt-0.5 font-mono text-base font-bold text-[var(--text)]">
+                      {displayRows.summary.avg_recall !== null
+                        ? displayRows.summary.avg_recall.toFixed(4)
+                        : "-"}
+                    </p>
+                  </div>
+                  <div className="p-3">
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      Rata-rata F1
+                    </p>
+                    <p className="mt-0.5 font-mono text-base font-bold text-[var(--text)]">
+                      {displayRows.summary.avg_f1 !== null
+                        ? displayRows.summary.avg_f1.toFixed(4)
+                        : "-"}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto rounded-xl border border-[var(--border)]">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-muted)]">
+                      <tr>
+                        <th className="px-3 py-2 font-semibold">Metode</th>
+                        <th className="px-2.5 py-2 text-center font-semibold">
+                          Threshold
+                        </th>
+                        <th className="px-2.5 py-2 text-right font-semibold">
+                          TP
+                        </th>
+                        <th className="px-2.5 py-2 text-right font-semibold">
+                          FP
+                        </th>
+                        <th className="px-2.5 py-2 text-right font-semibold">
+                          FN
+                        </th>
+                        <th className="px-2.5 py-2 text-right font-semibold">
+                          Precision
+                        </th>
+                        <th className="px-2.5 py-2 text-right font-semibold">
+                          Recall
+                        </th>
+                        <th className="px-2.5 py-2 text-right font-semibold">
+                          F1
+                        </th>
+                        <th className="px-2.5 py-2 text-right font-semibold">
+                          Waktu
+                        </th>
+                        <th className="px-2.5 py-2 text-right font-semibold">
+                          Total
+                        </th>
+                        <th className="px-2.5 py-2 text-center font-semibold">
+                          Ayat
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--border)]">
+                      {displayRows.items.map((r) => {
+                        const isBest =
+                          !r.error &&
+                          displayRows.summary.best_method === r.method;
+                        return (
+                          <tr
+                            key={r.method}
+                            className={cn(
+                              isBest
+                                ? "bg-emerald-50/60 dark:bg-emerald-950/25"
+                                : "hover:bg-[var(--surface-muted)]/40"
+                            )}
+                          >
+                            <td className="px-3 py-2.5 text-[var(--text)]">
+                              <div className="flex flex-wrap items-baseline gap-2">
+                                <span className={cn(isBest && "font-semibold")}>
+                                  {r.label}
+                                </span>
+                                {isBest && (
+                                  <span className="font-mono text-[10px] text-[var(--primary)]">
+                                    tertinggi
+                                  </span>
+                                )}
+                              </div>
+                              {r.error && (
+                                <p className="mt-0.5 text-[11px] text-red-600 dark:text-red-400">
+                                  {r.error}
+                                </p>
+                              )}
+                            </td>
+                            <td className="px-2.5 py-2.5 text-center font-mono text-[var(--text-muted)]">
+                              {r.threshold_used !== null
+                                ? r.threshold_used.toFixed(2)
+                                : "-"}
+                            </td>
+                            {r.error ? (
+                              <td
+                                colSpan={9}
+                                className="px-3 py-2.5 text-center text-[11px] text-[var(--text-muted)]"
+                              >
+                                Dilewati karena error model
+                              </td>
+                            ) : (
+                              <>
+                                <td className="px-2.5 py-2.5 text-right font-mono text-emerald-700 dark:text-emerald-400">
+                                  {r.true_positive}
+                                </td>
+                                <td className="px-2.5 py-2.5 text-right font-mono text-[var(--text-muted)]">
+                                  {r.false_positive}
+                                </td>
+                                <td className="px-2.5 py-2.5 text-right font-mono text-amber-700 dark:text-amber-400">
+                                  {r.false_negative}
+                                </td>
+                                <td className="px-2.5 py-2.5 text-right font-mono">
+                                  {r.precision.toFixed(4)}
+                                </td>
+                                <td className="px-2.5 py-2.5 text-right font-mono">
+                                  {r.recall.toFixed(4)}
+                                </td>
+                                <td className="px-2.5 py-2.5 text-right font-mono font-semibold text-[var(--primary)]">
+                                  {r.f1.toFixed(4)}
+                                </td>
+                                <td className="whitespace-nowrap px-2.5 py-2.5 text-right font-mono text-[var(--text-muted)]">
+                                  {r.exec_time_ms.toFixed(1)} ms
+                                </td>
+                                <td className="px-2.5 py-2.5 text-right font-mono">
+                                  {r.total_found}
+                                </td>
+                                <td className="px-2.5 py-2.5 text-center">
+                                  {r.liveRef ? (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setFoundModalResult(r.liveRef)
+                                      }
+                                      className="font-medium text-[var(--primary)] hover:underline cursor-pointer"
+                                    >
+                                      Lihat
+                                    </button>
+                                  ) : (
+                                    <span className="text-[10px] text-[var(--text-muted)]">
+                                      Jalankan ulang
+                                    </span>
+                                  )}
+                                </td>
+                              </>
+                            )}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+          </section>
+
+          {/* Compact Metric Definitions */}
+          <dl className="grid gap-x-6 gap-y-2 border-t border-[var(--border)] pt-4 text-xs text-[var(--text-muted)] sm:grid-cols-3">
+            <div>
+              <dt className="font-mono font-semibold text-[var(--text)]">
+                Precision = TP / (TP + FP)
+              </dt>
+              <dd className="mt-0.5">
+                Proporsi hasil yang memang relevan dari seluruh ayat yang
+                dikembalikan.
+              </dd>
+            </div>
+            <div>
+              <dt className="font-mono font-semibold text-[var(--text)]">
+                Recall = TP / (TP + FN)
+              </dt>
+              <dd className="mt-0.5">
+                Proporsi ayat ground truth yang berhasil ditemukan.
+              </dd>
+            </div>
+            <div>
+              <dt className="font-mono font-semibold text-[var(--text)]">
+                F1 = 2PR / (P + R)
+              </dt>
+              <dd className="mt-0.5">
+                Rata-rata harmonis Precision dan Recall. TP relevan dan
+                ditemukan, FP tidak relevan, FN terlewat.
+              </dd>
+            </div>
+          </dl>
         </div>
       </div>
 
@@ -1234,7 +1150,7 @@ export function EvaluationV1Client() {
       <Modal
         open={!!editingQuery}
         onClose={() => setEditingQuery(null)}
-        title="Ubah Query Evaluasi"
+        title="Ubah query evaluasi"
         maxWidthClass="max-w-md"
       >
         <form onSubmit={handleSaveEdit} className="space-y-4">
@@ -1252,7 +1168,10 @@ export function EvaluationV1Client() {
             >
               Batal
             </Button>
-            <Button type="submit" disabled={savingEdit || !editQueryText.trim()}>
+            <Button
+              type="submit"
+              disabled={savingEdit || !editQueryText.trim()}
+            >
               {savingEdit && <Loader2 className="h-4 w-4 animate-spin" />}
               Simpan
             </Button>
@@ -1263,8 +1182,8 @@ export function EvaluationV1Client() {
       <Modal
         open={!!deletingQuery}
         onClose={() => setDeletingQuery(null)}
-        title="Hapus Query Evaluasi?"
-        description={`Query "${deletingQuery?.text}" beserta seluruh ayat relevan, riwayat hasil, dan log akan dihapus permanen.`}
+        title="Hapus query evaluasi?"
+        description={`Query "${deletingQuery?.text}" beserta ayat relevan, riwayat hasil, dan log akan dihapus permanen.`}
         maxWidthClass="max-w-md"
       >
         <div className="flex justify-end gap-2">
@@ -1282,7 +1201,7 @@ export function EvaluationV1Client() {
             className="bg-red-600 text-white hover:bg-red-700"
           >
             {deletingBusy && <Loader2 className="h-4 w-4 animate-spin" />}
-            Hapus Permanen
+            Hapus permanen
           </Button>
         </div>
       </Modal>
@@ -1290,7 +1209,7 @@ export function EvaluationV1Client() {
       <Modal
         open={confirmResetOpen}
         onClose={() => setConfirmResetOpen(false)}
-        title="Reset Ayat Relevan?"
+        title="Reset ayat relevan?"
         description={`Seluruh ${relevantTotal} ayat relevan untuk query "${selectedQuery?.text}" akan dihapus.`}
         maxWidthClass="max-w-md"
       >
@@ -1309,11 +1228,10 @@ export function EvaluationV1Client() {
             className="bg-amber-600 text-white hover:bg-amber-700"
           >
             {resetBusy && <Loader2 className="h-4 w-4 animate-spin" />}
-            Reset Semua
+            Reset semua
           </Button>
         </div>
       </Modal>
     </div>
   );
 }
-

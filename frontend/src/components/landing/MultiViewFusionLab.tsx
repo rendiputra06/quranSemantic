@@ -2,12 +2,10 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Layers, Play, Sparkles } from "lucide-react";
+import { ArrowRight, Play } from "lucide-react";
 import { Frac, MathFormula } from "@/components/landing/MathFormula";
 import { Alert } from "@/components/ui/Alert";
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { Card, CardContent, CardHeader } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { apiFetch, ApiError } from "@/lib/api";
 import type {
@@ -29,34 +27,34 @@ const CASES: IllustrativeCase[] = [
   {
     id: "case_a",
     ref: "QS 2:153",
-    label: "Konsensus 3 View",
-    desc: "Ketiga model memberi skor tinggi (≥ 0.25) → memicu bonus voting +β.",
+    label: "Konsensus 3 view",
+    desc: "Ketiga model memberi skor ≥ 0.25 sehingga bonus voting β ditambahkan.",
     scores: { word2vec: 0.72, fasttext: 0.68, glove: 0.61 },
     ranks: { word2vec: 1, fasttext: 2, glove: 1 },
   },
   {
     id: "case_b",
     ref: "QS 2:155",
-    label: "Pemulihan OOV GloVe",
-    desc: "GloVe OOV (0.00), tetapi Word2Vec & FastText tetap menopang skor Multi-View.",
+    label: "GloVe OOV",
+    desc: "GloVe bernilai 0.00, rata-rata hanya membagi bobot view yang aktif.",
     scores: { word2vec: 0.64, fasttext: 0.59, glove: 0.0 },
     ranks: { word2vec: 3, fasttext: 4, glove: 15 },
   },
   {
     id: "case_c",
     ref: "QS 3:200",
-    label: "Puncak Tunggal",
-    desc: "Hanya 1 view melewati 0.25 → tidak mendapat bonus voting consensus.",
+    label: "Satu view tinggi",
+    desc: "Hanya 1 view melewati 0.25, bonus voting tidak berlaku.",
     scores: { word2vec: 0.58, fasttext: 0.22, glove: 0.19 },
     ranks: { word2vec: 5, fasttext: 12, glove: 14 },
   },
 ];
 
 const WEIGHT_PRESETS = [
-  { label: "Seimbang (1:1:1)", w2v: 1.0, ft: 1.0, glove: 1.0 },
-  { label: "Fokus W2V (1.5:1:0.8)", w2v: 1.5, ft: 1.0, glove: 0.8 },
-  { label: "Fokus FT (0.8:1.5:0.8)", w2v: 0.8, ft: 1.5, glove: 0.8 },
-  { label: "Fokus GloVe (0.8:0.8:1.5)", w2v: 0.8, ft: 0.8, glove: 1.5 },
+  { label: "1 : 1 : 1", w2v: 1.0, ft: 1.0, glove: 1.0 },
+  { label: "1.5 : 1 : 0.8", w2v: 1.5, ft: 1.0, glove: 0.8 },
+  { label: "0.8 : 1.5 : 0.8", w2v: 0.8, ft: 1.5, glove: 0.8 },
+  { label: "0.8 : 0.8 : 1.5", w2v: 0.8, ft: 0.8, glove: 1.5 },
 ];
 
 export function MultiViewFusionLab() {
@@ -70,11 +68,11 @@ export function MultiViewFusionLab() {
   const [threshold, setThreshold] = useState(0.4);
   const [selectedCaseId, setSelectedCaseId] = useState("case_a");
 
-  // Live API mode
   const [liveQuery, setLiveQuery] = useState("sabar dan shalat");
   const [liveLoading, setLiveLoading] = useState(false);
   const [liveError, setLiveError] = useState<string | null>(null);
-  const [liveResult, setLiveResult] = useState<PlaygroundSimulateResponse | null>(null);
+  const [liveResult, setLiveResult] =
+    useState<PlaygroundSimulateResponse | null>(null);
 
   const selectedCase = useMemo(
     () => CASES.find((c) => c.id === selectedCaseId) || CASES[0],
@@ -97,7 +95,6 @@ export function MultiViewFusionLab() {
         finalScore,
         passed: finalScore >= threshold,
         strongCount: [s1, s2, s3].filter((s) => s >= 0.25).length,
-        bonusApplied: 0,
         detail: `[(${wW2v.toFixed(1)}×${Math.max(0, rMax - selectedCase.ranks.word2vec)}) + (${wFt.toFixed(1)}×${Math.max(0, rMax - selectedCase.ranks.fasttext)}) + (${wGlove.toFixed(1)}×${Math.max(0, rMax - selectedCase.ranks.glove)})] / ${denom.toFixed(1)} = ${finalScore.toFixed(4)}`,
       };
     }
@@ -113,12 +110,10 @@ export function MultiViewFusionLab() {
         finalScore,
         passed: finalScore >= threshold,
         strongCount: [s1, s2, s3].filter((s) => s >= 0.25).length,
-        bonusApplied: 0,
         detail: `[(${wW2v.toFixed(1)}×${s1.toFixed(2)}) + (${wFt.toFixed(1)}×${s2.toFixed(2)}) + (${wGlove.toFixed(1)}×${s3.toFixed(2)})] / ${normFactor.toFixed(3)} = ${finalScore.toFixed(4)}`,
       };
     }
 
-    // score_fusion (default)
     const active = [
       { s: s1, w: wW2v },
       { s: s2, w: wFt },
@@ -134,8 +129,7 @@ export function MultiViewFusionLab() {
       finalScore,
       passed: finalScore >= threshold,
       strongCount,
-      bonusApplied,
-      detail: `${weightedAvg.toFixed(4)} (rata-rata ${active.length} view aktif) + ${bonusApplied.toFixed(2)} (bonus voting, ${strongCount} view ≥ 0.25) = ${finalScore.toFixed(4)}`,
+      detail: `${weightedAvg.toFixed(4)} (rata-rata ${active.length} view aktif) + ${bonusApplied.toFixed(2)} (voting, ${strongCount} view ≥ 0.25) = ${finalScore.toFixed(4)}`,
     };
   }, [selectedCase, method, wW2v, wFt, wGlove, beta, threshold]);
 
@@ -172,7 +166,7 @@ export function MultiViewFusionLab() {
       setLiveError(
         err instanceof ApiError
           ? err.message
-          : "Gagal menjalankan simulasi live Multi-View."
+          : "Gagal menjalankan simulasi Multi-View."
       );
     } finally {
       setLiveLoading(false);
@@ -180,34 +174,37 @@ export function MultiViewFusionLab() {
   }
 
   return (
-    <section id="multiview-embedding" className="scroll-mt-24 space-y-6">
-      <div className="space-y-2">
-        <div className="inline-flex items-center gap-1.5 rounded-full bg-[var(--primary-soft)] px-3 py-1 text-xs font-semibold text-[var(--primary)]">
-          <Layers className="h-3.5 w-3.5" />
-          Bagian 3 · Fusi Tiga Ruang Vektor
-        </div>
-        <h2 className="text-2xl font-bold tracking-tight text-[var(--text)] sm:text-3xl">
-          Multi-View Embedding &amp; Formulasi Fusi
+    <section
+      id="multiview-embedding"
+      className="scroll-mt-24 space-y-6 border-t border-[var(--border)] pt-12"
+    >
+      <div className="max-w-3xl space-y-2">
+        <p className="font-mono text-xs font-semibold text-[var(--primary)]">
+          03
+        </p>
+        <h2 className="text-2xl font-bold tracking-tight text-[var(--text)]">
+          Multi-View Embedding dan tiga cara penggabungannya
         </h2>
-        <p className="max-w-3xl text-sm leading-relaxed text-[var(--text-muted)]">
-          <strong>Multi-View Embedding</strong> memperlakukan Word2Vec, FastText, dan
-          GloVe sebagai tiga sudut pandang (<em>view</em>) semantik yang saling
-          melengkapi. Sistem menyediakan tiga strategi penggabungan matematis untuk
-          pencarian maupun analisis representasi.
+        <p className="text-sm leading-relaxed text-[var(--text-muted)]">
+          Word2Vec (200D, Wikipedia ID) luas pada sinonim umum, FastText (100D)
+          menangkap imbuhan, dan GloVe (100D, Al-Quran) merekam kemunculan
+          bersama antar kata dasar namun OOV pada bentuk berimbuhan. Multi-View
+          menggabungkan ketiga view itu agar kekurangan satu model tertutup oleh
+          model lain.
         </p>
       </div>
 
-      {/* Method selector tabs */}
+      {/* Method switcher */}
       <div
         role="tablist"
-        aria-label="Metode Fusi Multi-View"
-        className="inline-flex flex-wrap gap-1 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-1 shadow-xs"
+        aria-label="Metode fusi Multi-View"
+        className="inline-flex flex-wrap gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-1"
       >
         {(
           [
-            { id: "score_fusion", label: "Weighted Score + Voting" },
-            { id: "concatenation", label: "Multi-View Concatenation" },
-            { id: "rank_fusion", label: "Weighted Rank Fusion" },
+            { id: "score_fusion", label: "Weighted score + voting" },
+            { id: "concatenation", label: "Concatenation (400D)" },
+            { id: "rank_fusion", label: "Weighted rank fusion" },
           ] as const
         ).map((tab) => (
           <button
@@ -217,10 +214,10 @@ export function MultiViewFusionLab() {
             aria-selected={method === tab.id}
             onClick={() => setMethod(tab.id)}
             className={cn(
-              "rounded-xl px-4 py-2 text-xs font-semibold transition-all sm:text-sm cursor-pointer",
+              "rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors sm:text-sm cursor-pointer",
               method === tab.id
-                ? "bg-[var(--primary)] text-white shadow-xs"
-                : "text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
+                ? "bg-[var(--surface)] text-[var(--primary)] shadow-xs"
+                : "text-[var(--text-muted)] hover:text-[var(--text)]"
             )}
           >
             {tab.label}
@@ -228,16 +225,18 @@ export function MultiViewFusionLab() {
         ))}
       </div>
 
-      {/* Active Formula Display */}
       {method === "score_fusion" && (
         <MathFormula
-          title="Weighted Score Fusion + Voting Consensus"
-          badge="Default Pencarian"
+          title="Weighted score fusion + voting"
+          note="dipakai sebagai default pencarian"
           variables={[
-            { symbol: "ℳ", meaning: "himpunan view aktif (s_m > 0)" },
-            { symbol: "w_m, s_m", meaning: "bobot dan skor cosine dari model ke-m" },
+            { symbol: "ℳ", meaning: "view aktif dengan s_m > 0" },
+            { symbol: "w_m, s_m", meaning: "bobot dan skor cosine model ke-m" },
             { symbol: "β", meaning: "bonus konsensus (default 0.05)" },
-            { symbol: "𝕀[·]", meaning: "fungsi indikator bernilai 1 jika ≥ 2 view mencapai ≥ 0.25" },
+            {
+              symbol: "𝕀[·]",
+              meaning: "bernilai 1 jika ≥ 2 view mencapai ≥ 0.25",
+            },
           ]}
         >
           <span>
@@ -263,28 +262,33 @@ export function MultiViewFusionLab() {
 
       {method === "concatenation" && (
         <MathFormula
-          title="Multi-View Vector Concatenation (L2-Normalized)"
-          badge="Digunakan di Model Inspector"
+          title="Concatenation vektor (L2-normalized)"
+          note="dipakai di Model Inspector"
           variables={[
-            { symbol: "‖ (operator)", meaning: "penggabungan (concatenation) vektor antar view" },
-            { symbol: "d₁+d₂+d₃", meaning: "dimensi gabungan (200 + 100 + 100 = 400D)" },
-            { symbol: "v̂_m", meaning: "vektor satuan dari model ke-m (nol jika OOV)" },
+            { symbol: "∥", meaning: "penggabungan vektor antar view" },
+            { symbol: "d₁+d₂+d₃", meaning: "200 + 100 + 100 = 400 dimensi" },
+            { symbol: "v̂_m", meaning: "vektor satuan model ke-m (nol jika OOV)" },
           ]}
         >
           <span>
-            <strong>v</strong><sub>MV</sub>(w) =
+            <strong>v</strong>
+            <sub>MV</sub>(w) =
           </span>
           <Frac
             num={
               <>
-                [<strong>v̂</strong><sub>w2v</sub> ∥ <strong>v̂</strong>
-                <sub>ft</sub> ∥ <strong>v̂</strong><sub>glove</sub>]
+                [<strong>v̂</strong>
+                <sub>w2v</sub> ∥ <strong>v̂</strong>
+                <sub>ft</sub> ∥ <strong>v̂</strong>
+                <sub>glove</sub>]
               </>
             }
             den={
               <>
-                ‖[<strong>v̂</strong><sub>w2v</sub> ∥ <strong>v̂</strong>
-                <sub>ft</sub> ∥ <strong>v̂</strong><sub>glove</sub>]‖<sub>2</sub>
+                ‖[<strong>v̂</strong>
+                <sub>w2v</sub> ∥ <strong>v̂</strong>
+                <sub>ft</sub> ∥ <strong>v̂</strong>
+                <sub>glove</sub>]‖<sub>2</sub>
               </>
             }
           />
@@ -296,12 +300,12 @@ export function MultiViewFusionLab() {
 
       {method === "rank_fusion" && (
         <MathFormula
-          title="Weighted Rank Fusion"
-          badge="Tahan Beda Skala Cosine"
+          title="Weighted rank fusion"
+          note="tidak terpengaruh beda skala cosine"
           variables={[
-            { symbol: "R_max", meaning: "batas peringkat kandidat teratas per model" },
-            { symbol: "r_m(d)", meaning: "peringkat ayat d pada model ke-m (0 = terbaik)" },
-            { symbol: "w_m", meaning: "bobot kontribusi masing-masing view" },
+            { symbol: "R_max", meaning: "batas peringkat kandidat per model" },
+            { symbol: "r_m(d)", meaning: "peringkat ayat d (0 = tertinggi)" },
+            { symbol: "w_m", meaning: "bobot kontribusi view" },
           ]}
         >
           <span>
@@ -310,7 +314,8 @@ export function MultiViewFusionLab() {
           <Frac
             num={
               <>
-                ∑<sub>m∈ℳ</sub> w<sub>m</sub> · (R<sub>max</sub> − r<sub>m</sub>(d))
+                ∑<sub>m∈ℳ</sub> w<sub>m</sub> · (R<sub>max</sub> − r<sub>m</sub>
+                (d))
               </>
             }
             den={
@@ -322,323 +327,280 @@ export function MultiViewFusionLab() {
         </MathFormula>
       )}
 
-      {/* Interactive Fusion Sandbox */}
-      <Card>
-        <CardHeader className="border-b border-[var(--border)] pb-4">
-          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-            <div>
-              <h3 className="text-base font-bold text-[var(--text)]">
-                Sandbox Interaktif Multi-View Fusion
-              </h3>
-              <p className="text-xs text-[var(--text-muted)]">
-                Geser bobot tiap model, bonus voting <strong>β</strong>, dan threshold{" "}
-                <strong>τ</strong> untuk melihat dampaknya terhadap skor akhir.
-              </p>
-            </div>
-            <div className="inline-flex rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-1 text-xs">
+      <div className="space-y-5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6">
+        <div className="flex flex-col justify-between gap-3 border-b border-[var(--border)] pb-4 sm:flex-row sm:items-center">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 text-[11px] text-[var(--text-muted)]">
+              Rasio bobot
+            </span>
+            {WEIGHT_PRESETS.map((p) => (
               <button
+                key={p.label}
                 type="button"
-                onClick={() => setMode("instant")}
-                className={cn(
-                  "rounded-lg px-3 py-1.5 font-semibold cursor-pointer",
-                  mode === "instant"
-                    ? "bg-[var(--surface)] text-[var(--primary)] shadow-xs"
-                    : "text-[var(--text-muted)]"
-                )}
+                onClick={() => {
+                  setWW2v(p.w2v);
+                  setWFt(p.ft);
+                  setWGlove(p.glove);
+                }}
+                className="rounded-md border border-[var(--border)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-muted)] transition-colors hover:border-[var(--primary)] hover:text-[var(--text)] cursor-pointer"
               >
-                Simulasi Rumus Instan
+                {p.label}
               </button>
-              <button
-                type="button"
-                onClick={() => setMode("live")}
-                className={cn(
-                  "rounded-lg px-3 py-1.5 font-semibold cursor-pointer",
-                  mode === "live"
-                    ? "bg-[var(--surface)] text-[var(--primary)] shadow-xs"
-                    : "text-[var(--text-muted)]"
-                )}
-              >
-                Uji Live (Korpus)
-              </button>
-            </div>
+            ))}
           </div>
-        </CardHeader>
 
-        <CardContent className="space-y-6 pt-5">
-          {/* Shared weight controls */}
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-medium text-[var(--text-muted)]">
-                Preset bobot:
-              </span>
-              {WEIGHT_PRESETS.map((p) => (
+          <div className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-0.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setMode("instant")}
+              className={cn(
+                "rounded-md px-3 py-1 font-medium cursor-pointer",
+                mode === "instant"
+                  ? "bg-[var(--surface)] text-[var(--primary)] shadow-xs"
+                  : "text-[var(--text-muted)]"
+              )}
+            >
+              Simulasi 3 kasus
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("live")}
+              className={cn(
+                "rounded-md px-3 py-1 font-medium cursor-pointer",
+                mode === "live"
+                  ? "bg-[var(--surface)] text-[var(--primary)] shadow-xs"
+                  : "text-[var(--text-muted)]"
+              )}
+            >
+              Uji ke 6.236 ayat
+            </button>
+          </div>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          <SliderField
+            id="mv-w-w2v"
+            label="w_w2v"
+            value={wW2v}
+            min={0}
+            max={3}
+            step={0.1}
+            display={wW2v.toFixed(1)}
+            accentClass="accent-emerald-600"
+            onChange={setWW2v}
+          />
+          <SliderField
+            id="mv-w-ft"
+            label="w_ft"
+            value={wFt}
+            min={0}
+            max={3}
+            step={0.1}
+            display={wFt.toFixed(1)}
+            accentClass="accent-teal-600"
+            onChange={setWFt}
+          />
+          <SliderField
+            id="mv-w-glove"
+            label="w_glove"
+            value={wGlove}
+            min={0}
+            max={3}
+            step={0.1}
+            display={wGlove.toFixed(1)}
+            accentClass="accent-amber-600"
+            onChange={setWGlove}
+          />
+          <SliderField
+            id="mv-beta"
+            label="Bonus β"
+            value={beta}
+            min={0}
+            max={0.2}
+            step={0.01}
+            display={beta.toFixed(2)}
+            accentClass="accent-emerald-600"
+            onChange={setBeta}
+          />
+          <SliderField
+            id="mv-threshold"
+            label="Threshold τ"
+            value={threshold}
+            min={0.1}
+            max={0.85}
+            step={0.05}
+            display={threshold.toFixed(2)}
+            accentClass="accent-emerald-600"
+            onChange={setThreshold}
+          />
+        </div>
+
+        {mode === "instant" ? (
+          <div className="grid gap-6 border-t border-[var(--border)] pt-5 lg:grid-cols-12">
+            <div className="divide-y divide-[var(--border)] rounded-xl border border-[var(--border)] lg:col-span-5">
+              {CASES.map((c) => (
                 <button
-                  key={p.label}
+                  key={c.id}
                   type="button"
-                  onClick={() => {
-                    setWW2v(p.w2v);
-                    setWFt(p.ft);
-                    setWGlove(p.glove);
-                  }}
-                  className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-muted)] transition-colors hover:border-[var(--primary)] hover:text-[var(--primary)] cursor-pointer"
+                  onClick={() => setSelectedCaseId(c.id)}
+                  className={cn(
+                    "w-full px-3.5 py-3 text-left transition-colors cursor-pointer",
+                    selectedCaseId === c.id
+                      ? "bg-[var(--primary-soft)]/50"
+                      : "hover:bg-[var(--surface-muted)]/60"
+                  )}
                 >
-                  {p.label}
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-xs font-semibold text-[var(--text)]">
+                      {c.ref} ({c.label})
+                    </span>
+                    <span className="font-mono text-[10px] text-[var(--text-muted)]">
+                      {c.scores.word2vec.toFixed(2)} /{" "}
+                      {c.scores.fasttext.toFixed(2)} /{" "}
+                      {c.scores.glove.toFixed(2)}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[11px] leading-snug text-[var(--text-muted)]">
+                    {c.desc}
+                  </p>
                 </button>
               ))}
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-              <SliderBox
-                id="mv-w-w2v"
-                label="Bobot w_w2v"
-                value={wW2v}
-                min={0}
-                max={3}
-                step={0.1}
-                display={wW2v.toFixed(1)}
-                accentClass="accent-emerald-600"
-                onChange={setWW2v}
-              />
-              <SliderBox
-                id="mv-w-ft"
-                label="Bobot w_ft"
-                value={wFt}
-                min={0}
-                max={3}
-                step={0.1}
-                display={wFt.toFixed(1)}
-                accentClass="accent-teal-600"
-                onChange={setWFt}
-              />
-              <SliderBox
-                id="mv-w-glove"
-                label="Bobot w_glove"
-                value={wGlove}
-                min={0}
-                max={3}
-                step={0.1}
-                display={wGlove.toFixed(1)}
-                accentClass="accent-amber-600"
-                onChange={setWGlove}
-              />
-              <SliderBox
-                id="mv-beta"
-                label="Bonus Voting β"
-                value={beta}
-                min={0}
-                max={0.2}
-                step={0.01}
-                display={beta.toFixed(2)}
-                accentClass="accent-emerald-600"
-                onChange={setBeta}
-              />
-              <SliderBox
-                id="mv-threshold"
-                label="Threshold τ"
-                value={threshold}
-                min={0.1}
-                max={0.85}
-                step={0.05}
-                display={threshold.toFixed(2)}
-                accentClass="accent-emerald-600"
-                onChange={setThreshold}
-              />
+            <div className="space-y-4 lg:col-span-7">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <p className="text-xs font-semibold text-[var(--text)]">
+                  Skor {selectedCase.ref} ({calc.strongCount}/3 view ≥ 0.25)
+                </p>
+                <span
+                  className={cn(
+                    "font-mono text-xs font-semibold",
+                    calc.passed
+                      ? "text-[var(--primary)]"
+                      : "text-[var(--text-muted)]"
+                  )}
+                >
+                  {calc.passed
+                    ? `Lolos (≥ ${threshold.toFixed(2)})`
+                    : `Di bawah ${threshold.toFixed(2)}`}
+                </span>
+              </div>
+
+              <div className="space-y-2.5">
+                <ScoreBar
+                  label="Word2Vec"
+                  value={selectedCase.scores.word2vec}
+                  colorClass="bg-emerald-500"
+                />
+                <ScoreBar
+                  label="FastText"
+                  value={selectedCase.scores.fasttext}
+                  colorClass="bg-teal-500"
+                />
+                <ScoreBar
+                  label="GloVe"
+                  value={selectedCase.scores.glove}
+                  colorClass="bg-amber-500"
+                />
+                <div className="border-t border-[var(--border)] pt-2.5">
+                  <ScoreBar
+                    label="Multi-View"
+                    value={calc.finalScore}
+                    colorClass="bg-[var(--primary)]"
+                    bold
+                    threshold={threshold}
+                  />
+                </div>
+              </div>
+
+              <p className="font-mono text-[11px] leading-relaxed text-[var(--text-muted)]">
+                {calc.detail}
+              </p>
             </div>
           </div>
-
-          {mode === "instant" ? (
-            <div className="grid gap-5 lg:grid-cols-12">
-              {/* Case picker */}
-              <div className="space-y-2.5 lg:col-span-5">
-                <p className="text-xs font-semibold text-[var(--text)]">
-                  Pilih Studi Kasus Ayat (Kueri: &ldquo;kesabaran menghadapi ujian&rdquo;)
-                </p>
-                {CASES.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => setSelectedCaseId(c.id)}
-                    className={cn(
-                      "w-full rounded-xl border p-3 text-left transition-all cursor-pointer",
-                      selectedCaseId === c.id
-                        ? "border-[var(--primary)] bg-[var(--primary-soft)]/45 shadow-xs"
-                        : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--primary)]/50"
-                    )}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-[var(--text)]">
-                        {c.ref} · {c.label}
-                      </span>
-                      <span className="font-mono text-[10px] text-[var(--text-muted)]">
-                        {c.scores.word2vec.toFixed(2)} / {c.scores.fasttext.toFixed(2)} /{" "}
-                        {c.scores.glove.toFixed(2)}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-[11px] leading-snug text-[var(--text-muted)]">
-                      {c.desc}
-                    </p>
-                  </button>
-                ))}
-              </div>
-
-              {/* Live score bars + arithmetic breakdown */}
-              <div className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/50 p-4 lg:col-span-7">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="text-xs font-bold text-[var(--text)]">
-                      Hasil Perhitungan: {selectedCase.ref}
-                    </p>
-                    <p className="text-[11px] text-[var(--text-muted)]">
-                      {calc.strongCount} dari 3 view memiliki skor ≥ 0.25
-                    </p>
-                  </div>
-                  <Badge variant={calc.passed ? "emerald" : "slate"}>
-                    {calc.passed
-                      ? `Lolos (≥ ${threshold.toFixed(2)})`
-                      : `Tersaring (< ${threshold.toFixed(2)})`}
-                  </Badge>
-                </div>
-
-                <div className="space-y-2.5">
-                  <ScoreBar
-                    label="Word2Vec"
-                    value={selectedCase.scores.word2vec}
-                    colorClass="bg-emerald-500"
-                  />
-                  <ScoreBar
-                    label="FastText"
-                    value={selectedCase.scores.fasttext}
-                    colorClass="bg-teal-500"
-                  />
-                  <ScoreBar
-                    label="GloVe"
-                    value={selectedCase.scores.glove}
-                    colorClass="bg-amber-500"
-                  />
-                  <div className="border-t border-[var(--border)] pt-2.5">
-                    <ScoreBar
-                      label="Multi-View"
-                      value={calc.finalScore}
-                      colorClass="bg-[var(--primary)]"
-                      bold
-                      threshold={threshold}
-                    />
-                  </div>
-                </div>
-
-                <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 font-mono text-[11px] leading-relaxed text-[var(--text)]">
-                  {calc.detail}
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              <form
-                onSubmit={runLiveSimulation}
-                className="flex flex-col gap-2 sm:flex-row"
+        ) : (
+          <div className="space-y-4 border-t border-[var(--border)] pt-5">
+            <form
+              onSubmit={runLiveSimulation}
+              className="flex flex-col gap-2 sm:flex-row"
+            >
+              <Input
+                value={liveQuery}
+                onChange={(e) => setLiveQuery(e.target.value)}
+                placeholder="mis. sabar dan shalat"
+                maxLength={150}
+                className="flex-1"
+              />
+              <Button
+                type="submit"
+                disabled={liveLoading}
+                className="shrink-0"
               >
-                <Input
-                  value={liveQuery}
-                  onChange={(e) => setLiveQuery(e.target.value)}
-                  placeholder="Masukkan kueri, mis. sabar dan shalat"
-                  maxLength={150}
-                  className="flex-1"
-                />
-                <Button type="submit" disabled={liveLoading} className="shrink-0">
-                  <Play className="h-4 w-4" />
-                  {liveLoading ? "Menghitung..." : "Uji Live (Korpus 6.236 Ayat)"}
-                </Button>
-              </form>
+                <Play className="h-4 w-4" />
+                {liveLoading ? "Menghitung..." : "Jalankan"}
+              </Button>
+            </form>
 
-              {liveError && <Alert variant="error">{liveError}</Alert>}
+            {liveError && <Alert variant="error">{liveError}</Alert>}
 
-              {liveResult && (
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
-                    <span>
-                      Top {liveResult.results.length} ayat untuk{" "}
-                      <strong className="text-[var(--text)]">
-                        &ldquo;{liveResult.query}&rdquo;
-                      </strong>{" "}
-                      ({liveResult.duration_ms.toFixed(1)} ms)
-                    </span>
-                    <div className="flex items-center gap-3">
-                      <Link
-                        href="/playground"
-                        className="inline-flex items-center gap-1 font-semibold text-[var(--primary)] hover:underline"
-                      >
-                        Buka Simulator Penuh <ArrowRight className="h-3.5 w-3.5" />
-                      </Link>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    {liveResult.results.map((item, idx) => (
-                      <div
-                        key={item.id}
-                        className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/40 p-3 text-xs"
-                      >
-                        <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-mono text-[11px] text-[var(--text-muted)]">
-                              #{idx + 1}
-                            </span>
-                            <span className="font-bold text-[var(--text)]">
-                              QS. {item.surah_name_latin} ({item.ref})
-                            </span>
-                            <Badge
-                              variant={
-                                item.similarity >= threshold ? "emerald" : "slate"
-                              }
-                            >
-                              {item.model_count} view
-                            </Badge>
-                          </div>
-                          <span className="font-mono font-bold text-[var(--primary)]">
-                            {item.similarity.toFixed(4)}
-                          </span>
-                        </div>
-                        <p className="line-clamp-2 leading-relaxed text-[var(--text-muted)]">
-                          {item.translation_id}
-                        </p>
-                        {item.individual_scores && (
-                          <div className="mt-2 flex flex-wrap gap-3 font-mono text-[10px] text-[var(--text-muted)]">
-                            <span>
-                              W2V: {(item.individual_scores.word2vec ?? 0).toFixed(4)}
-                            </span>
-                            <span>
-                              FT: {(item.individual_scores.fasttext ?? 0).toFixed(4)}
-                            </span>
-                            <span>
-                              GV: {(item.individual_scores.glove ?? 0).toFixed(4)}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {!liveResult && !liveLoading && (
-                <div className="flex items-center gap-2 rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface-muted)]/30 p-4 text-xs text-[var(--text-muted)]">
-                  <Sparkles className="h-4 w-4 shrink-0 text-[var(--primary)]" />
+            {liveResult && (
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs text-[var(--text-muted)]">
                   <span>
-                    Klik tombol <strong>Uji Live</strong> untuk menjalankan rumus{" "}
-                    <code>{method}</code> dengan bobot di atas langsung ke 6.236 ayat
-                    Al-Quran.
+                    Top {liveResult.results.length} ayat untuk{" "}
+                    <span className="font-medium text-[var(--text)]">
+                      {liveResult.query}
+                    </span>
+                    , {liveResult.duration_ms.toFixed(1)} ms
                   </span>
+                  <Link
+                    href="/playground"
+                    className="inline-flex items-center gap-1 font-medium text-[var(--primary)] hover:underline"
+                  >
+                    Buka Playground <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
                 </div>
-              )}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+
+                <div className="divide-y divide-[var(--border)] rounded-xl border border-[var(--border)]">
+                  {liveResult.results.map((item, idx) => (
+                    <div key={item.id} className="p-3 text-xs">
+                      <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
+                        <span className="font-semibold text-[var(--text)]">
+                          <span className="mr-2 font-mono text-[11px] font-normal text-[var(--text-muted)]">
+                            #{idx + 1}
+                          </span>
+                          QS {item.surah_name_latin} ({item.ref})
+                          <span className="ml-2 font-mono text-[10px] font-normal text-[var(--text-muted)]">
+                            {item.model_count} view
+                          </span>
+                        </span>
+                        <span className="font-mono font-semibold text-[var(--primary)]">
+                          {item.similarity.toFixed(4)}
+                        </span>
+                      </div>
+                      <p className="line-clamp-2 leading-relaxed text-[var(--text-muted)]">
+                        {item.translation_id}
+                      </p>
+                      {item.individual_scores && (
+                        <p className="mt-1.5 font-mono text-[10px] text-[var(--text-muted)]">
+                          W2V {(item.individual_scores.word2vec ?? 0).toFixed(4)}{" "}
+                          · FT {(item.individual_scores.fasttext ?? 0).toFixed(4)}{" "}
+                          · GV {(item.individual_scores.glove ?? 0).toFixed(4)}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
     </section>
   );
 }
 
-function SliderBox({
+function SliderField({
   id,
   label,
   value,
@@ -660,12 +622,14 @@ function SliderBox({
   onChange: (val: number) => void;
 }) {
   return (
-    <div className="space-y-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/40 p-2.5">
+    <div className="space-y-1">
       <div className="flex items-center justify-between text-[11px]">
-        <label htmlFor={id} className="font-semibold text-[var(--text)]">
+        <label htmlFor={id} className="font-mono font-medium text-[var(--text)]">
           {label}
         </label>
-        <span className="font-mono font-bold text-[var(--primary)]">{display}</span>
+        <span className="font-mono font-semibold text-[var(--primary)]">
+          {display}
+        </span>
       </div>
       <input
         id={id}
@@ -695,19 +659,25 @@ function ScoreBar({
   threshold?: number;
 }) {
   const pct = Math.max(0, Math.min(100, value * 100));
-  const thrPct = threshold !== undefined ? Math.max(0, Math.min(100, threshold * 100)) : null;
+  const thrPct =
+    threshold !== undefined ? Math.max(0, Math.min(100, threshold * 100)) : null;
   return (
-    <div className="grid grid-cols-[88px_1fr_54px] items-center gap-2.5 text-xs">
+    <div className="grid grid-cols-[84px_1fr_54px] items-center gap-2.5 text-xs">
       <span
         className={cn(
-          bold ? "font-bold text-[var(--text)]" : "font-medium text-[var(--text-muted)]"
+          bold
+            ? "font-semibold text-[var(--text)]"
+            : "text-[var(--text-muted)]"
         )}
       >
         {label}
       </span>
-      <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-[var(--surface)] ring-1 ring-[var(--border)]">
+      <div className="relative h-2 w-full overflow-hidden rounded-full bg-[var(--surface-muted)]">
         <div
-          className={cn("h-full rounded-full transition-all duration-200", colorClass)}
+          className={cn(
+            "h-full rounded-full transition-all duration-200",
+            colorClass
+          )}
           style={{ width: `${pct}%` }}
         />
         {thrPct !== null && (
@@ -721,7 +691,7 @@ function ScoreBar({
       <span
         className={cn(
           "text-right font-mono",
-          bold ? "font-bold text-[var(--primary)]" : "text-[var(--text)]"
+          bold ? "font-semibold text-[var(--primary)]" : "text-[var(--text)]"
         )}
       >
         {value.toFixed(4)}
@@ -729,4 +699,3 @@ function ScoreBar({
     </div>
   );
 }
-

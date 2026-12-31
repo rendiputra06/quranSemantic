@@ -1,43 +1,69 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, ShieldCheck } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Alert } from "@/components/ui/Alert";
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { Card, CardHeader } from "@/components/ui/Card";
 import { Select } from "@/components/ui/Input";
+import { Modal } from "@/components/ui/Modal";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { apiFetch, ApiError } from "@/lib/api";
-import type { AuditLogPage } from "@/lib/types/api";
-import { formatDateTime } from "@/lib/utils";
+import type { AuditLogItem, AuditLogPage } from "@/lib/types/api";
+import { cn, formatDateTime } from "@/lib/utils";
 
 const ACTION_FILTERS = [
-  { value: "", label: "Semua Aksi" },
-  { value: "auth.login.success", label: "Login Berhasil" },
-  { value: "auth.login.failed", label: "Login Gagal" },
+  { value: "", label: "Semua aksi" },
+  { value: "auth.login.success", label: "Login berhasil" },
+  { value: "auth.login.failed", label: "Login gagal" },
   { value: "auth.logout", label: "Logout" },
-  { value: "user.created", label: "User Dibuat" },
-  { value: "user.updated", label: "User Diperbarui" },
-  { value: "user.deleted", label: "User Dihapus" },
-  { value: "semantic.reload_models", label: "Reload Model .npz" },
-  { value: "semantic.rebuild.started", label: "Rebuild Model Dimulai" },
-  { value: "semantic.rebuild.completed", label: "Rebuild Model Selesai" },
-  { value: "semantic.rebuild.failed", label: "Rebuild Model Gagal" },
-  { value: "settings.search.updated", label: "Pengaturan Pencarian Diubah" },
-  { value: "settings.search.reset", label: "Pengaturan Pencarian Direset" },
+  { value: "auth.profile.updated", label: "Profil diperbarui" },
+  { value: "auth.password.changed", label: "Password diubah" },
+  { value: "auth.password.change_failed", label: "Gagal ubah password" },
+  { value: "user.created", label: "User dibuat" },
+  { value: "user.updated", label: "User diperbarui" },
+  { value: "user.deleted", label: "User dihapus" },
+  { value: "semantic.reload_models", label: "Reload model .npz" },
+  { value: "semantic.rebuild.started", label: "Rebuild dimulai" },
+  { value: "semantic.rebuild.completed", label: "Rebuild selesai" },
+  { value: "semantic.rebuild.failed", label: "Rebuild gagal" },
+  { value: "settings.search.updated", label: "Pengaturan diubah" },
+  { value: "settings.search.reset", label: "Pengaturan direset" },
+  { value: "preprocessing.stopwords.updated", label: "Stopwords diperbarui" },
+  { value: "preprocessing.stopwords.reset", label: "Stopwords direset" },
+  { value: "evaluation.run", label: "Evaluasi V1 dijalankan" },
+  { value: "evaluation.run_advanced", label: "Evaluasi V2/V3/V4 dijalankan" },
+  { value: "evaluation.benchmark_all", label: "Benchmark semua query" },
+  { value: "evaluation.query_create", label: "Query evaluasi dibuat" },
+  { value: "evaluation.query_update", label: "Query evaluasi diubah" },
+  { value: "evaluation.query_delete", label: "Query evaluasi dihapus" },
+  { value: "evaluation.verses_import", label: "Ayat relevan diimpor" },
+  { value: "evaluation.verses_reset", label: "Ayat relevan direset" },
+  { value: "evaluation.custom_rule_create", label: "Aturan baseline dibuat" },
+  { value: "evaluation.custom_rule_update", label: "Aturan baseline diubah" },
+  { value: "evaluation.custom_rule_delete", label: "Aturan baseline dihapus" },
+  { value: "evaluation.custom_rule_bulk_import", label: "Impor aturan baseline" },
 ];
 
-function badgeTone(action: string): "emerald" | "red" | "amber" | "slate" {
-  if (action.includes("failed")) return "red";
-  if (action.includes("deleted")) return "amber";
+function actionColorClass(action: string): string {
+  if (action.includes("failed")) return "text-red-600 dark:text-red-400";
+  if (action.includes("deleted") || action.includes("reset"))
+    return "text-amber-700 dark:text-amber-400";
   if (
     action.includes("success") ||
     action.includes("created") ||
-    action.includes("rebuild")
+    action.includes("completed")
   )
-    return "emerald";
-  return "slate";
+    return "text-emerald-700 dark:text-emerald-400";
+  return "text-[var(--text-muted)]";
+}
+
+function prettyJson(raw: string | null): string {
+  if (!raw) return "-";
+  try {
+    return JSON.stringify(JSON.parse(raw), null, 2);
+  } catch {
+    return raw;
+  }
 }
 
 export default function AdminAuditPage() {
@@ -46,6 +72,7 @@ export default function AdminAuditPage() {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [detailLog, setDetailLog] = useState<AuditLogItem | null>(null);
 
   const loadLogs = useCallback(async () => {
     setLoading(true);
@@ -77,21 +104,19 @@ export default function AdminAuditPage() {
     <div className="space-y-6">
       {error && <Alert variant="error">{error}</Alert>}
 
-      <Card>
-        <CardHeader className="flex-wrap">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-[var(--primary)]" />
-            <div>
-              <h2 className="text-sm font-semibold text-[var(--text)]">
-                Log Audit Keamanan
-              </h2>
-              <p className="text-xs text-[var(--text-muted)]">
-                Jejak aktivitas autentikasi, manajemen pengguna, dan rebuild indeks.
-              </p>
-            </div>
+      <section className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-5 py-3.5">
+          <div>
+            <h2 className="text-sm font-semibold text-[var(--text)]">
+              Log audit
+            </h2>
+            <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+              Catatan autentikasi, perubahan pengguna, pengaturan, evaluasi, dan
+              rebuild model.
+            </p>
           </div>
 
-          <div className="w-52">
+          <div className="w-60">
             <Select
               value={actionFilter}
               onChange={(e) => {
@@ -107,7 +132,7 @@ export default function AdminAuditPage() {
               ))}
             </Select>
           </div>
-        </CardHeader>
+        </div>
 
         {loading ? (
           <div className="space-y-3 p-5">
@@ -118,15 +143,17 @@ export default function AdminAuditPage() {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-[var(--border)] bg-[var(--surface-muted)]/60 text-xs text-[var(--text-muted)]">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-muted)]">
                   <tr>
-                    <th className="px-5 py-3 font-medium">Waktu</th>
-                    <th className="px-5 py-3 font-medium">Aksi</th>
-                    <th className="px-5 py-3 font-medium">Aktor</th>
-                    <th className="px-5 py-3 font-medium">Target</th>
-                    <th className="px-5 py-3 font-medium">IP</th>
-                    <th className="px-5 py-3 font-medium">Detail</th>
+                    <th className="px-5 py-2.5 font-semibold">Waktu</th>
+                    <th className="px-4 py-2.5 font-semibold">Aksi</th>
+                    <th className="px-4 py-2.5 font-semibold">Aktor</th>
+                    <th className="px-4 py-2.5 font-semibold">Target</th>
+                    <th className="px-4 py-2.5 font-semibold">IP</th>
+                    <th className="px-5 py-2.5 text-right font-semibold">
+                      Detail
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border)]">
@@ -134,35 +161,51 @@ export default function AdminAuditPage() {
                     <tr>
                       <td
                         colSpan={6}
-                        className="px-5 py-10 text-center text-xs text-[var(--text-muted)]"
+                        className="px-5 py-10 text-center text-[var(--text-muted)]"
                       >
                         Tidak ada catatan audit untuk filter ini.
                       </td>
                     </tr>
                   ) : (
                     data.items.map((log) => (
-                      <tr key={log.id} className="hover:bg-[var(--surface-muted)]/30">
-                        <td className="whitespace-nowrap px-5 py-3 text-xs text-[var(--text-muted)]">
+                      <tr
+                        key={log.id}
+                        className="hover:bg-[var(--surface-muted)]/40"
+                      >
+                        <td className="whitespace-nowrap px-5 py-3 text-[var(--text-muted)]">
                           {formatDateTime(log.created_at)}
                         </td>
-                        <td className="px-5 py-3">
-                          <Badge variant={badgeTone(log.action)}>
-                            {log.action}
-                          </Badge>
+                        <td
+                          className={cn(
+                            "px-4 py-3 font-mono text-[11px] font-semibold",
+                            actionColorClass(log.action)
+                          )}
+                        >
+                          {log.action}
                         </td>
-                        <td className="px-5 py-3 text-xs font-medium text-[var(--text)]">
+                        <td className="px-4 py-3 font-medium text-[var(--text)]">
                           {log.actor_username}
                         </td>
-                        <td className="px-5 py-3 text-xs text-[var(--text-muted)]">
+                        <td className="px-4 py-3 font-mono text-[11px] text-[var(--text-muted)]">
                           {log.target_type
                             ? `${log.target_type}${log.target_id ? `:${log.target_id}` : ""}`
                             : "-"}
                         </td>
-                        <td className="px-5 py-3 text-xs text-[var(--text-muted)]">
+                        <td className="px-4 py-3 font-mono text-[11px] text-[var(--text-muted)]">
                           {log.ip_address || "-"}
                         </td>
-                        <td className="max-w-xs truncate px-5 py-3 font-mono text-[11px] text-[var(--text-muted)]">
-                          {log.details_json || "-"}
+                        <td className="whitespace-nowrap px-5 py-3 text-right">
+                          {log.details_json ? (
+                            <button
+                              type="button"
+                              onClick={() => setDetailLog(log)}
+                              className="font-medium text-[var(--primary)] hover:underline cursor-pointer"
+                            >
+                              Lihat
+                            </button>
+                          ) : (
+                            <span className="text-[var(--text-muted)]">-</span>
+                          )}
                         </td>
                       </tr>
                     ))
@@ -172,9 +215,9 @@ export default function AdminAuditPage() {
             </div>
 
             {data && data.total_pages > 1 && (
-              <div className="flex items-center justify-between border-t border-[var(--border)] px-5 py-3">
-                <span className="text-xs text-[var(--text-muted)]">
-                  Halaman {data.page} dari {data.total_pages} ({data.total} entri)
+              <div className="flex items-center justify-between border-t border-[var(--border)] px-5 py-3 text-xs text-[var(--text-muted)]">
+                <span className="font-mono">
+                  Halaman {data.page} / {data.total_pages} ({data.total} entri)
                 </span>
                 <div className="flex items-center gap-2">
                   <Button
@@ -200,8 +243,53 @@ export default function AdminAuditPage() {
             )}
           </>
         )}
-      </Card>
+      </section>
+
+      <Modal
+        open={Boolean(detailLog)}
+        onClose={() => setDetailLog(null)}
+        title={`Detail log #${detailLog?.id ?? ""}`}
+        description={
+          detailLog
+            ? `${detailLog.action} · ${detailLog.actor_username} · ${formatDateTime(detailLog.created_at)}`
+            : undefined
+        }
+        maxWidthClass="max-w-xl"
+      >
+        {detailLog && (
+          <div className="space-y-4">
+            <dl className="grid grid-cols-2 gap-3 text-xs">
+              <div>
+                <dt className="text-[var(--text-muted)]">Target</dt>
+                <dd className="mt-0.5 font-mono text-[var(--text)]">
+                  {detailLog.target_type
+                    ? `${detailLog.target_type}${detailLog.target_id ? `:${detailLog.target_id}` : ""}`
+                    : "-"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[var(--text-muted)]">IP</dt>
+                <dd className="mt-0.5 font-mono text-[var(--text)]">
+                  {detailLog.ip_address || "-"}
+                </dd>
+              </div>
+            </dl>
+            <pre className="max-h-80 overflow-auto rounded-lg bg-slate-950 p-3.5 font-mono text-[11px] leading-relaxed text-emerald-400">
+              {prettyJson(detailLog.details_json)}
+            </pre>
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setDetailLog(null)}
+              >
+                Tutup
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }
-

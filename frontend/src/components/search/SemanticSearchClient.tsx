@@ -3,23 +3,20 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  Brain,
   ChevronLeft,
   ChevronRight,
-  Clock,
   Download,
   FileJson,
   Search,
   X,
 } from "lucide-react";
 import { Alert } from "@/components/ui/Alert";
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Input, Select } from "@/components/ui/Input";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { SemanticVerseCard } from "@/components/search/SemanticVerseCard";
-import { VerseDetailDrawer } from "@/components/search/VerseDetailDrawer";
 import type { ArabicSize } from "@/components/search/SemanticVerseCard";
+import { VerseDetailDrawer } from "@/components/search/VerseDetailDrawer";
 import { apiFetch, ApiError } from "@/lib/api";
 import { exportResultsAsCsv, exportResultsAsJson } from "@/lib/export";
 import type {
@@ -89,7 +86,8 @@ export function SemanticSearchClient() {
         setUseAdaptive(d.use_adaptive_threshold);
         const urlModel = searchParams.get("model") as SemanticModelType | null;
         const chosenModel: SemanticModelType =
-          urlModel && ["word2vec", "fasttext", "glove", "multiview"].includes(urlModel)
+          urlModel &&
+          ["word2vec", "fasttext", "glove", "multiview"].includes(urlModel)
             ? urlModel
             : d.default_semantic_model;
         if (!urlModel) setModel(chosenModel);
@@ -129,7 +127,9 @@ export function SemanticSearchClient() {
         params.set("q", cleaned);
         params.set("model", opts.modelType);
         if (opts.surah) params.set("surah", opts.surah);
-        router.replace(`/search/semantic?${params.toString()}`, { scroll: false });
+        router.replace(`/search/semantic?${params.toString()}`, {
+          scroll: false,
+        });
       }
 
       try {
@@ -150,7 +150,7 @@ export function SemanticSearchClient() {
         setError(
           err instanceof ApiError
             ? err.message
-            : "Terjadi kesalahan saat melakukan pencarian semantik."
+            : "Gagal menjalankan pencarian semantik."
         );
       } finally {
         setLoading(false);
@@ -208,7 +208,7 @@ export function SemanticSearchClient() {
         "Referensi",
         "Surah",
         "Ayat",
-        "Skor",
+        "Cosine",
         "Word2Vec",
         "FastText",
         "GloVe",
@@ -236,71 +236,76 @@ export function SemanticSearchClient() {
   }
 
   const activeModelMeta = models.find((m) => m.id === model);
+  const resultModelLabel =
+    models.find((m) => m.id === result?.model)?.name ||
+    MODEL_FALLBACKS.find((m) => m.id === result?.model)?.label ||
+    result?.model ||
+    "";
 
   return (
     <div className="space-y-6">
-      <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-6">
-        <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="flex items-center gap-2.5 text-2xl font-bold tracking-tight text-[var(--text)]">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50 text-teal-600 dark:bg-teal-500/15 dark:text-teal-300">
-                <Brain className="h-5 w-5" />
-              </span>
-              Pencarian Semantik
-            </h1>
-            <p className="mt-1.5 text-sm text-[var(--text-muted)]">
-              Temukan ayat berdasarkan kemiripan makna dan konteks menggunakan
-              vektor embedding `.npz` aman (tanpa pickle).
-            </p>
+      <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--text)]">
+            Pencarian Semantik
+          </h1>
+          <p className="mt-1 text-sm text-[var(--text-muted)]">
+            Cari ayat berdasarkan kemiripan makna pada 6.236 terjemahan Al-Quran.
+          </p>
+        </div>
+        {activeModelMeta && (
+          <p className="inline-flex items-center gap-2 font-mono text-xs text-[var(--text-muted)]">
+            <span
+              className={
+                activeModelMeta.ready
+                  ? "h-2 w-2 rounded-full bg-emerald-500"
+                  : "h-2 w-2 rounded-full bg-red-500"
+              }
+            />
+            {activeModelMeta.ready
+              ? `${activeModelMeta.dimension}D · ${formatNumber(activeModelMeta.verse_count)} ayat`
+              : "Model belum siap"}
+          </p>
+        )}
+      </div>
+
+      <form
+        onSubmit={handleSubmit}
+        className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5"
+      >
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Contoh: kesabaran menghadapi cobaan"
+              className="h-11 pl-10 pr-9 text-sm sm:text-base"
+              aria-label="Konsep pencarian semantik"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery("");
+                  setResult(null);
+                  setError(null);
+                  router.replace("/search/semantic", { scroll: false });
+                }}
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-md p-1 text-[var(--text-muted)] hover:bg-[var(--surface-muted)] cursor-pointer"
+                aria-label="Hapus kueri"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
           </div>
-          {activeModelMeta && (
-            <Badge variant={activeModelMeta.ready ? "emerald" : "red"}>
-              {activeModelMeta.ready
-                ? `${activeModelMeta.dimension}d · ${formatNumber(activeModelMeta.verse_count)} ayat siap`
-                : "Model belum siap"}
-            </Badge>
-          )}
+          <Button type="submit" size="lg" disabled={loading} className="sm:px-7">
+            {loading ? "Mencari..." : "Cari"}
+          </Button>
         </div>
 
-        <form
-          onSubmit={handleSubmit}
-          className="rounded-2xl border border-[var(--border)] bg-[var(--bg)]/80 p-4 sm:p-5"
-        >
-          {/* Search Input */}
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <div className="relative flex-1">
-              <Search className="pointer-events-none absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2 text-[var(--text-muted)]" />
-              <Input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Masukkan konsep atau pertanyaan... (mis. kesabaran menghadapi cobaan)"
-                className="h-12 pl-11 pr-10 text-base"
-                aria-label="Konsep pencarian semantik"
-              />
-              {query && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQuery("");
-                    setResult(null);
-                    setError(null);
-                    router.replace("/search/semantic", { scroll: false });
-                  }}
-                  className="absolute top-1/2 right-3 -translate-y-1/2 rounded-lg p-1 text-[var(--text-muted)] hover:bg-[var(--surface-muted)] cursor-pointer"
-                  aria-label="Hapus query"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              )}
-            </div>
-            <Button type="submit" size="lg" disabled={loading} className="sm:px-8">
-              <Brain className="h-4 w-4" />
-              {loading ? "Mencari..." : "Cari Makna"}
-            </Button>
-          </div>
-
-          {/* Model Selector Pills */}
-          <div className="mt-4 flex flex-wrap gap-2">
+        <div className="space-y-2">
+          <div className="flex flex-wrap gap-1.5">
             {(models.length > 0
               ? models.map((m) => ({ id: m.id, label: m.name, ready: m.ready }))
               : MODEL_FALLBACKS.map((m) => ({ ...m, ready: true }))
@@ -323,177 +328,177 @@ export function SemanticSearchClient() {
                     }
                   }}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all cursor-pointer",
+                    "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer",
                     active
-                      ? "border-[var(--primary)] bg-[var(--primary)] text-white shadow-xs"
-                      : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-emerald-300 hover:text-[var(--text)]"
+                      ? "border-[var(--primary)] bg-[var(--primary)] text-white"
+                      : "border-[var(--border)] text-[var(--text-muted)] hover:border-[var(--primary)]/60 hover:text-[var(--text)]"
                   )}
                 >
                   <span>{item.label}</span>
-                  {!item.ready && <span className="text-[10px] opacity-80">(offline)</span>}
+                  {!item.ready && (
+                    <span className="text-[10px] opacity-80">(offline)</span>
+                  )}
                 </button>
               );
             })}
           </div>
           {activeModelMeta && (
-            <p className="mt-2 text-xs text-[var(--text-muted)]">
+            <p className="text-xs text-[var(--text-muted)]">
               {activeModelMeta.description}
             </p>
           )}
+        </div>
 
-          {/* Filters Row */}
-          <div className="mt-4 grid gap-4 border-t border-[var(--border)] pt-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div>
-              <div className="mb-1 flex items-center justify-between text-xs">
-                <label
-                  htmlFor="semantic-threshold"
-                  className="font-medium text-[var(--text-muted)]"
-                >
-                  Threshold Skor
-                </label>
-                <span className="font-semibold text-[var(--text)]">
-                  {useAdaptive ? "Adaptif (P75)" : threshold.toFixed(2)}
-                </span>
-              </div>
-              <input
-                id="semantic-threshold"
-                type="range"
-                min={0.1}
-                max={0.85}
-                step={0.05}
-                disabled={useAdaptive}
-                value={threshold}
-                onChange={(e) => {
-                  setThresholdTouched(true);
-                  setThreshold(Number(e.target.value));
-                }}
-                className="h-2 w-full cursor-pointer accent-emerald-600 disabled:opacity-40"
-              />
-              <label className="mt-1.5 flex items-center gap-2 text-xs text-[var(--text-muted)] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={useAdaptive}
-                  onChange={(e) => setUseAdaptive(e.target.checked)}
-                  className="rounded accent-emerald-600"
-                />
-                Gunakan threshold adaptif
-              </label>
-            </div>
-
-            <div>
+        <div className="grid gap-4 border-t border-[var(--border)] pt-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <div className="mb-1 flex items-center justify-between text-xs">
               <label
-                htmlFor="semantic-surah"
-                className="mb-1 block text-xs font-medium text-[var(--text-muted)]"
+                htmlFor="semantic-threshold"
+                className="font-medium text-[var(--text-muted)]"
               >
-                Filter Surah
+                Threshold skor
               </label>
-              <Select
-                id="semantic-surah"
-                value={surahFilter}
-                onChange={(e) => setSurahFilter(e.target.value)}
-              >
-                <option value="">Semua Surah (114)</option>
-                {surahs.map((s) => (
-                  <option key={s.surah_number} value={String(s.surah_number)}>
-                    {s.surah_number}. {s.name_latin}
-                  </option>
-                ))}
-              </Select>
-            </div>
-
-            <div>
-              <label
-                htmlFor="semantic-pagesize"
-                className="mb-1 block text-xs font-medium text-[var(--text-muted)]"
-              >
-                Hasil per Halaman
-              </label>
-              <Select
-                id="semantic-pagesize"
-                value={String(pageSize)}
-                onChange={(e) => setPageSize(Number(e.target.value))}
-              >
-                {[10, 20, 50]
-                  .filter((n) => n <= maxPageSize)
-                  .map((n) => (
-                    <option key={n} value={String(n)}>
-                      {n} ayat
-                    </option>
-                  ))}
-              </Select>
-            </div>
-
-            <div>
-              <span className="mb-1 block text-xs font-medium text-[var(--text-muted)]">
-                Ukuran Huruf Arab
+              <span className="font-mono font-semibold text-[var(--text)]">
+                {useAdaptive ? "Adaptif (P75)" : threshold.toFixed(2)}
               </span>
-              <div className="grid h-10 grid-cols-3 gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1">
-                {(
-                  [
-                    { id: "sm", label: "Kecil" },
-                    { id: "md", label: "Normal" },
-                    { id: "lg", label: "Besar" },
-                  ] as const
-                ).map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setArabicSize(opt.id)}
-                    className={cn(
-                      "rounded-lg text-xs font-medium transition-colors cursor-pointer",
-                      arabicSize === opt.id
-                        ? "bg-[var(--primary-soft)] text-[var(--primary)]"
-                        : "text-[var(--text-muted)] hover:text-[var(--text)]"
-                    )}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
             </div>
+            <input
+              id="semantic-threshold"
+              type="range"
+              min={0.1}
+              max={0.85}
+              step={0.05}
+              disabled={useAdaptive}
+              value={threshold}
+              onChange={(e) => {
+                setThresholdTouched(true);
+                setThreshold(Number(e.target.value));
+              }}
+              className="h-2 w-full cursor-pointer accent-emerald-600 disabled:opacity-40"
+            />
+            <label className="mt-1.5 flex items-center gap-2 text-xs text-[var(--text-muted)] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={useAdaptive}
+                onChange={(e) => setUseAdaptive(e.target.checked)}
+                className="rounded accent-emerald-600"
+              />
+              Mode adaptif
+            </label>
           </div>
 
-          {/* Concept Examples + Multi-View detail toggle */}
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[var(--text-muted)]">Contoh konsep:</span>
-              {CONCEPT_EXAMPLES.map((example) => (
+          <div>
+            <label
+              htmlFor="semantic-surah"
+              className="mb-1 block text-xs font-medium text-[var(--text-muted)]"
+            >
+              Filter surah
+            </label>
+            <Select
+              id="semantic-surah"
+              value={surahFilter}
+              onChange={(e) => setSurahFilter(e.target.value)}
+            >
+              <option value="">Semua surah (114)</option>
+              {surahs.map((s) => (
+                <option key={s.surah_number} value={String(s.surah_number)}>
+                  {s.surah_number}. {s.name_latin}
+                </option>
+              ))}
+            </Select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="semantic-pagesize"
+              className="mb-1 block text-xs font-medium text-[var(--text-muted)]"
+            >
+              Hasil per halaman
+            </label>
+            <Select
+              id="semantic-pagesize"
+              value={String(pageSize)}
+              onChange={(e) => setPageSize(Number(e.target.value))}
+            >
+              {[10, 20, 50]
+                .filter((n) => n <= maxPageSize)
+                .map((n) => (
+                  <option key={n} value={String(n)}>
+                    {n} ayat
+                  </option>
+                ))}
+            </Select>
+          </div>
+
+          <div>
+            <span className="mb-1 block text-xs font-medium text-[var(--text-muted)]">
+              Ukuran teks Arab
+            </span>
+            <div className="grid h-10 grid-cols-3 gap-1 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-1">
+              {(
+                [
+                  { id: "sm", label: "Kecil" },
+                  { id: "md", label: "Normal" },
+                  { id: "lg", label: "Besar" },
+                ] as const
+              ).map((opt) => (
                 <button
-                  key={example}
+                  key={opt.id}
                   type="button"
-                  onClick={() => {
-                    setQuery(example);
-                    runSearch({
-                      q: example,
-                      modelType: model,
-                      thres: useAdaptive ? null : threshold,
-                      surah: surahFilter,
-                      size: pageSize,
-                      page: 1,
-                      syncUrl: true,
-                    });
-                  }}
-                  className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[var(--text-muted)] transition-colors hover:border-[var(--primary)] hover:text-[var(--primary)] cursor-pointer"
+                  onClick={() => setArabicSize(opt.id)}
+                  className={cn(
+                    "rounded-lg text-xs font-medium transition-colors cursor-pointer",
+                    arabicSize === opt.id
+                      ? "bg-[var(--surface)] text-[var(--primary)] shadow-xs"
+                      : "text-[var(--text-muted)] hover:text-[var(--text)]"
+                  )}
                 >
-                  {example}
+                  {opt.label}
                 </button>
               ))}
             </div>
-
-            {model === "multiview" && (
-              <label className="flex items-center gap-2 text-[var(--text-muted)] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={showDetails}
-                  onChange={(e) => setShowDetails(e.target.checked)}
-                  className="rounded accent-emerald-600"
-                />
-                Tampilkan rincian skor model
-              </label>
-            )}
           </div>
-        </form>
-      </section>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-3 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 text-[var(--text-muted)]">Contoh:</span>
+            {CONCEPT_EXAMPLES.map((example) => (
+              <button
+                key={example}
+                type="button"
+                onClick={() => {
+                  setQuery(example);
+                  runSearch({
+                    q: example,
+                    modelType: model,
+                    thres: useAdaptive ? null : threshold,
+                    surah: surahFilter,
+                    size: pageSize,
+                    page: 1,
+                    syncUrl: true,
+                  });
+                }}
+                className="rounded-md border border-[var(--border)] px-2 py-0.5 text-[var(--text-muted)] transition-colors hover:border-[var(--primary)] hover:text-[var(--text)] cursor-pointer"
+              >
+                {example}
+              </button>
+            ))}
+          </div>
+
+          {model === "multiview" && (
+            <label className="flex items-center gap-2 text-[var(--text-muted)] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={showDetails}
+                onChange={(e) => setShowDetails(e.target.checked)}
+                className="rounded accent-emerald-600"
+              />
+              Rincian skor per view
+            </label>
+          )}
+        </div>
+      </form>
 
       {error && (
         <Alert variant="error" title="Pencarian semantik gagal">
@@ -502,82 +507,71 @@ export function SemanticSearchClient() {
       )}
 
       {loading && (
-        <div className="space-y-4">
-          <Skeleton className="h-12 w-full" />
-          <Skeleton className="h-44 w-full" />
-          <Skeleton className="h-44 w-full" />
+        <div className="space-y-3">
+          <Skeleton className="h-10 w-full rounded-xl" />
+          <Skeleton className="h-44 w-full rounded-xl" />
+          <Skeleton className="h-44 w-full rounded-xl" />
         </div>
       )}
 
       {!loading && result && (
         <section className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-3.5 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-y border-[var(--border)] py-3 text-xs">
             <div className="space-y-1">
-              <p className="text-[var(--text)]">
-                Ditemukan{" "}
-                <strong className="font-semibold text-[var(--primary)]">
-                  {formatNumber(result.total)}
-                </strong>{" "}
-                ayat dengan{" "}
-                <strong className="uppercase">{result.model}</strong>{" "}
-                <span className="text-xs text-[var(--text-muted)]">
-                  (threshold efektif: {result.effective_threshold.toFixed(2)}
-                  {result.adaptive_threshold ? " · adaptif" : ""})
+              <p className="text-sm text-[var(--text)]">
+                {formatNumber(result.total)} ayat · {resultModelLabel} ·
+                threshold {result.effective_threshold.toFixed(2)}
+                {result.adaptive_threshold ? " (adaptif)" : ""} ·{" "}
+                <span className="font-mono text-xs text-[var(--text-muted)]">
+                  {result.duration_ms.toFixed(1)} ms
                 </span>
               </p>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
-                <span>Token diproses: {result.tokens.join(", ") || "-"}</span>
+              <p className="text-[var(--text-muted)]">
+                Token: {result.tokens.join(", ") || "-"}
                 {result.oov_tokens.length > 0 && (
-                  <Badge variant="amber">
+                  <span className="ml-3 text-amber-700 dark:text-amber-400">
                     OOV: {result.oov_tokens.join(", ")}
-                  </Badge>
+                  </span>
                 )}
-              </div>
+              </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1 pr-2 text-xs text-[var(--text-muted)]">
-                <Clock className="h-3.5 w-3.5" />
-                {result.duration_ms.toFixed(2)} ms
-              </span>
-              {result.items.length > 0 && (
-                <>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleExportCsv}
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    CSV
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleExportJson}
-                  >
-                    <FileJson className="h-3.5 w-3.5" />
-                    JSON
-                  </Button>
-                </>
-              )}
-            </div>
+            {result.items.length > 0 && (
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleExportCsv}
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  CSV
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleExportJson}
+                >
+                  <FileJson className="h-3.5 w-3.5" />
+                  JSON
+                </Button>
+              </div>
+            )}
           </div>
 
           {result.items.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)] px-6 py-14 text-center">
-              <Brain className="mx-auto h-10 w-10 text-[var(--text-muted)] opacity-50" />
-              <h2 className="mt-4 text-base font-semibold text-[var(--text)]">
-                Belum ada ayat di atas threshold ini
-              </h2>
-              <p className="mt-1 text-sm text-[var(--text-muted)]">
-                Coba turunkan threshold skor, aktifkan threshold adaptif, atau
-                gunakan model FastText untuk menangani variasi kata.
+            <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface)] px-6 py-10 text-center">
+              <p className="text-sm font-medium text-[var(--text)]">
+                Belum ada ayat di atas threshold {result.effective_threshold.toFixed(2)}
+              </p>
+              <p className="mt-1 text-xs text-[var(--text-muted)]">
+                Turunkan threshold, aktifkan mode adaptif, atau coba model
+                FastText untuk variasi imbuhan.
               </p>
             </div>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-3">
               {result.items.map((hit) => (
                 <SemanticVerseCard
                   key={hit.id}
@@ -603,8 +597,12 @@ export function SemanticSearchClient() {
                   runSearch({
                     q: result.query,
                     modelType: result.model,
-                    thres: result.adaptive_threshold ? null : result.effective_threshold,
-                    surah: result.surah_filter ? String(result.surah_filter) : "",
+                    thres: result.adaptive_threshold
+                      ? null
+                      : result.effective_threshold,
+                    surah: result.surah_filter
+                      ? String(result.surah_filter)
+                      : "",
                     size: result.page_size,
                     page: result.page - 1,
                     syncUrl: false,
@@ -614,7 +612,7 @@ export function SemanticSearchClient() {
                 <ChevronLeft className="h-4 w-4" />
                 Sebelumnya
               </Button>
-              <span className="px-3 text-xs font-medium text-[var(--text-muted)]">
+              <span className="px-3 font-mono text-xs text-[var(--text-muted)]">
                 {result.page} / {result.total_pages}
               </span>
               <Button
@@ -626,8 +624,12 @@ export function SemanticSearchClient() {
                   runSearch({
                     q: result.query,
                     modelType: result.model,
-                    thres: result.adaptive_threshold ? null : result.effective_threshold,
-                    surah: result.surah_filter ? String(result.surah_filter) : "",
+                    thres: result.adaptive_threshold
+                      ? null
+                      : result.effective_threshold,
+                    surah: result.surah_filter
+                      ? String(result.surah_filter)
+                      : "",
                     size: result.page_size,
                     page: result.page + 1,
                     syncUrl: false,
@@ -650,4 +652,3 @@ export function SemanticSearchClient() {
     </div>
   );
 }
-

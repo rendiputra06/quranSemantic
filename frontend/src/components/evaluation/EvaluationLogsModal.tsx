@@ -46,7 +46,7 @@ export function EvaluationLogsModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={`Log Perubahan F1 — "${queryText}"`}
+      title={`Log perubahan F1: "${queryText}"`}
       description="Catatan perubahan skor F1 setiap kali admin menyimpan hasil evaluasi."
       maxWidthClass="max-w-2xl"
     >

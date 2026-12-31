@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ExternalLink, LogOut, Menu } from "lucide-react";
+import { LogOut, Menu } from "lucide-react";
 import { AdminSidebar } from "@/components/layout/AdminSidebar";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
@@ -14,11 +13,15 @@ import { apiFetch } from "@/lib/api";
 import type { UserPublic } from "@/lib/types/api";
 
 const pageTitles: Record<string, string> = {
-  "/admin": "Dashboard Overview",
+  "/admin": "Ringkasan",
   "/admin/search-settings": "Pengaturan Pencarian",
-  "/admin/models": "Manajemen Model & Indeks",
+  "/admin/models": "Manajemen Model",
+  "/admin/stopwords": "Manajemen Stopwords",
+  "/admin/evaluation-dataset": "Dataset Evaluasi & Benchmark",
+  "/admin/analytics": "Analitik & Cakupan Kosakata",
   "/admin/users": "Manajemen Pengguna",
   "/admin/audit": "Audit Keamanan",
+  "/admin/profile": "Profil Saya",
 };
 
 export default function AdminLayout({
@@ -28,12 +31,14 @@ export default function AdminLayout({
 }) {
   const router = useRouter();
   const pathname = usePathname();
+  const initialPathRef = useRef(pathname);
   const { toast } = useToast();
 
   const [user, setUser] = useState<UserPublic | null>(null);
   const [checking, setChecking] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
+  // Verify admin session once on mount so tab switches stay instant
   useEffect(() => {
     let active = true;
     apiFetch<UserPublic>("/auth/me")
@@ -47,7 +52,8 @@ export default function AdminLayout({
       })
       .catch(() => {
         if (!active) return;
-        const nextPath = pathname.startsWith("/admin") ? pathname : "/admin";
+        const startPath = initialPathRef.current;
+        const nextPath = startPath.startsWith("/admin") ? startPath : "/admin";
         router.replace(`/login?next=${encodeURIComponent(nextPath)}`);
       })
       .finally(() => {
@@ -57,14 +63,25 @@ export default function AdminLayout({
     return () => {
       active = false;
     };
-  }, [pathname, router]);
+  }, [router]);
+
+  useEffect(() => {
+    const onProfileUpdated = (event: Event) => {
+      const updated = (event as CustomEvent<UserPublic>).detail;
+      if (updated) setUser(updated);
+    };
+    window.addEventListener("profile-updated", onProfileUpdated);
+    return () => {
+      window.removeEventListener("profile-updated", onProfileUpdated);
+    };
+  }, []);
 
   async function handleLogout() {
     try {
       await apiFetch("/auth/logout", { method: "POST" });
-      toast("Anda telah keluar dari sistem.", "success");
+      toast("Keluar dari sesi admin.", "success");
     } catch {
-      // Force redirect even if session already expired
+      // Tetap arahkan ke login walau sesi sudah kedaluwarsa
     }
     router.replace("/login");
   }
@@ -73,8 +90,8 @@ export default function AdminLayout({
     return (
       <div className="flex min-h-screen items-center justify-center bg-[var(--bg)] p-6">
         <div className="w-full max-w-md space-y-4">
-          <Skeleton className="h-10 w-48" />
-          <Skeleton className="h-32 w-full" />
+          <Skeleton className="h-8 w-44" />
+          <Skeleton className="h-28 w-full rounded-xl" />
         </div>
       </div>
     );
@@ -103,19 +120,23 @@ export default function AdminLayout({
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
-            <div className="hidden items-center gap-2 md:flex">
+            <Link
+              href="/admin/profile"
+              className="hidden items-baseline gap-2 rounded-lg px-2 py-1 transition-colors hover:bg-[var(--surface-muted)] md:flex"
+            >
               <span className="text-sm font-medium text-[var(--text)]">
                 {user.full_name || user.username}
               </span>
-              <Badge variant="emerald">ADMIN</Badge>
-            </div>
+              <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                admin
+              </span>
+            </Link>
             <ThemeToggle />
             <Link
               href="/"
-              className="hidden h-9 items-center gap-1.5 rounded-xl border border-[var(--border)] px-3 text-xs font-medium text-[var(--text)] transition-colors hover:bg-[var(--surface-muted)] sm:inline-flex"
+              className="hidden text-xs font-medium text-[var(--text-muted)] hover:text-[var(--primary)] sm:inline"
             >
-              <ExternalLink className="h-3.5 w-3.5" />
-              Lihat Situs
+              Lihat situs
             </Link>
             <Button
               type="button"
@@ -137,4 +158,3 @@ export default function AdminLayout({
     </div>
   );
 }
-

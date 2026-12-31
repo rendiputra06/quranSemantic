@@ -49,6 +49,7 @@ class LoadedSemanticModel:
     verse_ids: np.ndarray        # int32 (N,)
     verse_vectors: np.ndarray    # float32 (N, D), L2-normalized rows
     verse_id_to_row: dict[int, int]
+    source_file: str | None = None
 
 
 def _l2_normalize_vec(vec: np.ndarray) -> np.ndarray | None:
@@ -89,6 +90,7 @@ class SemanticModelRegistry:
             name=str(meta.get("name") or MODEL_DEFAULTS[model_id]["name"]),
             description=str(meta.get("description") or MODEL_DEFAULTS[model_id]["description"]),
             source=str(meta.get("source") or "corpus_svd"),
+            source_file=(str(meta["source_file"]) if meta.get("source_file") else None),
             dimension=int(meta.get("dimension") or feature_vectors.shape[1]),
             vocab=vocab,
             vocab_to_idx=vocab_to_idx,
@@ -146,6 +148,7 @@ class SemanticModelRegistry:
                             "name": model.name,
                             "description": model.description,
                             "source": model.source,
+                            "source_file": model.source_file,
                             "ready": True,
                             "dimension": model.dimension,
                             "vocab_size": len(model.vocab),
@@ -161,6 +164,7 @@ class SemanticModelRegistry:
                             "name": MODEL_DEFAULTS[model_id]["name"],
                             "description": MODEL_DEFAULTS[model_id]["description"],
                             "source": "unknown",
+                            "source_file": None,
                             "ready": False,
                             "dimension": 0,
                             "vocab_size": 0,

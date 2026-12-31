@@ -14,6 +14,7 @@ class SemanticModelInfo(BaseModel):
     name: str
     description: str
     source: str = "corpus_svd"
+    source_file: str | None = None
     ready: bool
     dimension: int
     vocab_size: int

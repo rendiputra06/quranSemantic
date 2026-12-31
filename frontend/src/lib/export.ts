@@ -45,3 +45,12 @@ export function exportResultsAsCsv(
   triggerDownload(blob, filename.endsWith(".csv") ? filename : `${filename}.csv`);
 }
 
+export function exportTextFile(
+  filename: string,
+  content: string,
+  mimeType = "text/plain;charset=utf-8"
+) {
+  const blob = new Blob([content], { type: mimeType });
+  triggerDownload(blob, filename);
+}
+

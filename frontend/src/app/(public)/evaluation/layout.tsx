@@ -2,40 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  ChevronRight,
-  ClipboardCheck,
-  FlaskConical,
-  GitCompareArrows,
-  ShieldCheck,
-} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const TABS = [
-  {
-    href: "/evaluation",
-    label: "V1 Dasar",
-    icon: ClipboardCheck,
-    exact: true,
-  },
-  {
-    href: "/evaluation/v2",
-    label: "V2 Multi-View",
-    icon: GitCompareArrows,
-    exact: false,
-  },
-  {
-    href: "/evaluation/v3",
-    label: "V3 Terpadu",
-    icon: ShieldCheck,
-    exact: false,
-  },
-  {
-    href: "/evaluation/v4",
-    label: "V4 Lab Batch",
-    icon: FlaskConical,
-    exact: false,
-  },
+  { href: "/evaluation", label: "V1 Dasar", exact: true },
+  { href: "/evaluation/v2", label: "V2 Multi-View", exact: false },
+  { href: "/evaluation/v3", label: "V3 Terpadu", exact: false },
+  { href: "/evaluation/v4", label: "V4 Batch", exact: false },
 ];
 
 export default function EvaluationLayout({
@@ -50,30 +23,29 @@ export default function EvaluationLayout({
     ) || TABS[0];
 
   return (
-    <div className="mx-auto max-w-6xl px-4 pt-6 pb-10 sm:px-6">
-      <div className="mb-6 flex flex-col justify-between gap-4 border-b border-[var(--border)] pb-5 lg:flex-row lg:items-center">
+    <div className="mx-auto max-w-6xl px-4 pt-6 pb-12 sm:px-6">
+      <div className="mb-6 flex flex-col justify-between gap-3 border-b border-[var(--border)] lg:flex-row lg:items-end">
         <nav
           aria-label="Breadcrumb"
-          className="flex shrink-0 items-center gap-1.5 text-xs text-[var(--text-muted)]"
+          className="flex shrink-0 items-center gap-1.5 pb-2.5 text-xs text-[var(--text-muted)]"
         >
           <Link href="/" className="hover:text-[var(--primary)]">
             Beranda
           </Link>
-          <ChevronRight className="h-3.5 w-3.5" />
+          <span>/</span>
           <span>Evaluasi</span>
-          <ChevronRight className="h-3.5 w-3.5" />
-          <span className="font-semibold text-[var(--text)]">
+          <span>/</span>
+          <span className="font-medium text-[var(--text)]">
             {activeTab.label}
           </span>
         </nav>
 
         <div
           role="tablist"
-          aria-label="Versi Evaluasi Pencarian"
-          className="inline-flex flex-wrap gap-1 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-1 shadow-xs"
+          aria-label="Versi evaluasi pencarian"
+          className="flex flex-wrap items-center gap-5 sm:gap-6"
         >
           {TABS.map((tab) => {
-            const Icon = tab.icon;
             const active = tab.exact
               ? pathname === tab.href
               : pathname.startsWith(tab.href);
@@ -84,14 +56,13 @@ export default function EvaluationLayout({
                 role="tab"
                 aria-selected={active}
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-all sm:text-[13px]",
+                  "-mb-px border-b-2 pb-2.5 text-sm font-semibold transition-colors",
                   active
-                    ? "bg-[var(--primary)] text-white shadow-xs"
-                    : "text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
+                    ? "border-[var(--primary)] text-[var(--primary)]"
+                    : "border-transparent text-[var(--text-muted)] hover:text-[var(--text)]"
                 )}
               >
-                <Icon className="h-3.5 w-3.5 shrink-0" />
-                <span>{tab.label}</span>
+                {tab.label}
               </Link>
             );
           })}

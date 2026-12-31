@@ -1,13 +1,28 @@
 """FastAPI application entrypoint for QuranSemantic v2."""
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1 import admin, auth, evaluation, health, playground, quran, search
 from app.core.config import get_settings
+from app.core.database import SessionLocal
 from app.core.exceptions import register_exception_handlers
 from app.core.middleware import SecurityHeadersMiddleware
+from app.repositories import stopword_repo
+
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    try:
+        with SessionLocal() as db:
+            stopword_repo.sync_stopwords_from_db(db)
+    except Exception:
+        pass
+    yield
 
 
 def create_app() -> FastAPI:
@@ -19,6 +34,7 @@ def create_app() -> FastAPI:
         docs_url="/docs" if settings.environment != "production" else None,
         redoc_url="/redoc" if settings.environment != "production" else None,
         openapi_url="/openapi.json" if settings.environment != "production" else None,
+        lifespan=_lifespan,
     )
 
     app.add_middleware(SecurityHeadersMiddleware)
@@ -45,4 +61,3 @@ def create_app() -> FastAPI:
 
 
 app = create_app()
-

@@ -2,29 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import {
-  Activity,
-  BarChart3,
-  BookOpen,
-  ClipboardList,
-  Clock,
-  Download,
-  Eye,
-  FileJson,
-  FileSpreadsheet,
-  GitCompareArrows,
-  History,
-  Info,
-  Loader2,
-  Play,
-  Plus,
-  Search,
-  ShieldCheck,
-  SlidersHorizontal,
-  Table2,
-  Trophy,
-  Zap,
-} from "lucide-react";
+import { Download, FileJson, Loader2, Play, Plus, Search } from "lucide-react";
 import { CustomRulesModal } from "@/components/evaluation/CustomRulesModal";
 import {
   MetricsBarChartSvg,
@@ -35,9 +13,7 @@ import { FoundVersesModal } from "@/components/evaluation/FoundVersesModal";
 import { ImportVersesModal } from "@/components/evaluation/ImportVersesModal";
 import { RelevantVersesModal } from "@/components/evaluation/RelevantVersesModal";
 import { Alert } from "@/components/ui/Alert";
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { Card, CardContent, CardHeader } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
 import { ApiError, apiFetch } from "@/lib/api";
@@ -62,7 +38,7 @@ type ResultViewTab = "table" | "chart" | "compare" | "sweep";
 const QUICK_PRESETS = [
   {
     id: "balanced",
-    label: "Balanced",
+    label: "Seimbang",
     w2v_weight: 1.0,
     ft_weight: 1.0,
     glove_weight: 1.0,
@@ -75,7 +51,7 @@ const QUICK_PRESETS = [
   },
   {
     id: "precision",
-    label: "Precision Focus",
+    label: "Fokus presisi",
     w2v_weight: 1.2,
     ft_weight: 1.0,
     glove_weight: 0.8,
@@ -88,7 +64,7 @@ const QUICK_PRESETS = [
   },
   {
     id: "recall",
-    label: "Recall Focus",
+    label: "Fokus recall",
     w2v_weight: 1.0,
     ft_weight: 1.2,
     glove_weight: 1.0,
@@ -101,7 +77,7 @@ const QUICK_PRESETS = [
   },
   {
     id: "conservative",
-    label: "Conservative",
+    label: "Ketat",
     w2v_weight: 0.8,
     ft_weight: 0.8,
     glove_weight: 1.2,
@@ -114,7 +90,7 @@ const QUICK_PRESETS = [
   },
   {
     id: "aggressive",
-    label: "Aggressive",
+    label: "Longgar",
     w2v_weight: 1.5,
     ft_weight: 1.3,
     glove_weight: 1.0,
@@ -128,12 +104,12 @@ const QUICK_PRESETS = [
 ];
 
 function weightImpactLabel(w: number): string {
-  if (w === 0) return "Disabled";
-  if (w < 0.6) return "Low";
-  if (w < 0.95) return "Reduced";
+  if (w === 0) return "Nonaktif";
+  if (w < 0.6) return "Rendah";
+  if (w < 0.95) return "Sedang";
   if (w <= 1.05) return "Normal";
-  if (w <= 1.5) return "Enhanced";
-  return "High";
+  if (w <= 1.5) return "Tinggi";
+  return "Maksimal";
 }
 
 export function EvaluationV3V4Client({ mode }: { mode: "v2" | "v3" }) {
@@ -155,7 +131,6 @@ export function EvaluationV3V4Client({ mode }: { mode: "v2" | "v3" }) {
   const [customRuleCount, setCustomRuleCount] = useState(0);
   const [applyCustomOverride, setApplyCustomOverride] = useState(isV3);
 
-  // Multi-View Config
   const [activePreset, setActivePreset] = useState("balanced");
   const [strategy, setStrategy] = useState<MultiViewMethodMode>("all");
   const [w2vWeight, setW2vWeight] = useState(1.0);
@@ -175,18 +150,18 @@ export function EvaluationV3V4Client({ mode }: { mode: "v2" | "v3" }) {
     "multiview",
   ]);
 
-  // Run & Views
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
-  const [runResult, setRunResult] = useState<EvaluationAdvancedRunResponse | null>(null);
+  const [runResult, setRunResult] =
+    useState<EvaluationAdvancedRunResponse | null>(null);
   const [viewTab, setViewTab] = useState<ResultViewTab>("table");
 
-  // Threshold Sweep
   const [sweepModel, setSweepModel] = useState<SweepModelType>("multiview");
   const [sweeping, setSweeping] = useState(false);
-  const [sweepData, setSweepData] = useState<ThresholdSweepResponse | null>(null);
+  const [sweepData, setSweepData] = useState<ThresholdSweepResponse | null>(
+    null
+  );
 
-  // Modals
   const [detailOpen, setDetailOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [logsOpen, setLogsOpen] = useState(false);
@@ -201,7 +176,9 @@ export function EvaluationV3V4Client({ mode }: { mode: "v2" | "v3" }) {
 
   const filteredQueries = useMemo(() => {
     const q = querySearch.trim().toLowerCase();
-    return q ? queries.filter((item) => item.text.toLowerCase().includes(q)) : queries;
+    return q
+      ? queries.filter((item) => item.text.toLowerCase().includes(q))
+      : queries;
   }, [queries, querySearch]);
 
   const loadQueries = useCallback(async () => {
@@ -226,7 +203,9 @@ export function EvaluationV3V4Client({ mode }: { mode: "v2" | "v3" }) {
       if (!isV3) return;
       try {
         const qs = topic ? `?topic=${encodeURIComponent(topic)}` : "";
-        const res = await apiFetch<Array<{ id: number }>>(`/evaluation/custom-rules${qs}`);
+        const res = await apiFetch<Array<{ id: number }>>(
+          `/evaluation/custom-rules${qs}`
+        );
         setCustomRuleCount(res.data.length);
       } catch {
         setCustomRuleCount(0);
@@ -361,11 +340,12 @@ export function EvaluationV3V4Client({ mode }: { mode: "v2" | "v3" }) {
         }
       );
       setRunResult(res.data);
-      if (res.data.saved) {
-        toast("Evaluasi selesai & disimpan ke database.", "success");
-      } else {
-        toast("Evaluasi selesai (mode simulasi publik).", "success");
-      }
+      toast(
+        res.data.saved
+          ? "Evaluasi selesai dan disimpan."
+          : "Evaluasi selesai (simulasi publik).",
+        "success"
+      );
     } catch (err) {
       setRunError(
         err instanceof ApiError ? err.message : "Gagal menjalankan evaluasi."
@@ -394,7 +374,9 @@ export function EvaluationV3V4Client({ mode }: { mode: "v2" | "v3" }) {
       setViewTab("sweep");
     } catch (err) {
       toast(
-        err instanceof ApiError ? err.message : "Gagal menjalankan sweep threshold.",
+        err instanceof ApiError
+          ? err.message
+          : "Gagal menjalankan sweep threshold.",
         "error"
       );
     } finally {
@@ -469,532 +451,510 @@ export function EvaluationV3V4Client({ mode }: { mode: "v2" | "v3" }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+      <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-[var(--text)]">
-            {isV3
-              ? "Evaluasi Pencarian — Versi 3 (Terpadu)"
-              : "Evaluasi Pencarian — Versi 2 (Multi-View Lanjutan)"}
+            {isV3 ? "Evaluasi V3 (Terpadu)" : "Evaluasi V2 (Multi-View)"}
           </h1>
           <p className="mt-1 text-sm text-[var(--text-muted)]">
             {isV3
-              ? "Evaluasi live dengan integrasi transparan aturan baseline terverifikasi (CSV/manual) per kombinasi topik & threshold."
-              : "Atur bobot model, strategi Multi-View (Weighted, Voting, Meta), quick presets, grafik SVG, dan analisis sensitivitas threshold."}
+              ? "Evaluasi live dengan integrasi aturan baseline per kombinasi topik dan threshold."
+              : "Atur bobot model, bandingkan strategi Weighted, Voting, dan Meta, serta uji sensitivitas threshold."}
           </p>
         </div>
         {!isAdmin && (
           <Link
             href={`/login?next=/evaluation/${mode}`}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-medium text-[var(--text)] hover:bg-[var(--surface-muted)]"
+            className="text-xs font-medium text-[var(--primary)] underline-offset-4 hover:underline"
           >
-            <Info className="h-3.5 w-3.5 text-[var(--primary)]" />
-            Mode Publik · Login Admin untuk Simpan
+            Login admin untuk simpan hasil
           </Link>
         )}
       </div>
 
-      {/* V3 Baseline Banner */}
       {isV3 && (
-        <Card className="border-emerald-200 bg-emerald-50/40 dark:border-emerald-800/60 dark:bg-emerald-950/20">
-          <CardContent className="flex flex-wrap items-center justify-between gap-3 py-3.5">
-            <div className="flex flex-wrap items-center gap-3">
-              <ShieldCheck className="h-5 w-5 text-[var(--primary)]" />
-              <div>
-                <p className="text-sm font-semibold text-[var(--text)]">
-                  Integrasi Aturan Baseline Terverifikasi
-                </p>
-                <p className="text-xs text-[var(--text-muted)]">
-                  {selectedQuery
-                    ? `${customRuleCount} aturan tersedia untuk topik "${selectedQuery.text}".`
-                    : "Pilih query untuk memeriksa kecocokan aturan baseline."}
-                </p>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--text)]">
-                <input
-                  type="checkbox"
-                  checked={applyCustomOverride}
-                  onChange={(e) => setApplyCustomOverride(e.target.checked)}
-                  className="h-4 w-4 rounded accent-emerald-600"
-                />
-                Terapkan Baseline
-              </label>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setRulesOpen(true)}
-              >
-                Kelola Aturan Baseline
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] border-l-2 border-l-[var(--primary)] bg-[var(--surface)] px-4 py-3 text-xs">
+          <div>
+            <p className="font-semibold text-[var(--text)]">
+              Aturan baseline V3
+            </p>
+            <p className="mt-0.5 text-[var(--text-muted)]">
+              {selectedQuery
+                ? `${customRuleCount} aturan tersedia untuk topik "${selectedQuery.text}".`
+                : "Pilih query untuk memeriksa aturan baseline."}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="flex cursor-pointer items-center gap-2 font-medium text-[var(--text)]">
+              <input
+                type="checkbox"
+                checked={applyCustomOverride}
+                onChange={(e) => setApplyCustomOverride(e.target.checked)}
+                className="h-3.5 w-3.5 rounded accent-emerald-600"
+              />
+              Terapkan baseline
+            </label>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setRulesOpen(true)}
+            >
+              Kelola aturan
+            </Button>
+          </div>
+        </div>
       )}
 
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Left Query List */}
-        <div className="lg:col-span-4">
-          <Card className="h-full">
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--text)]">
-                  <ClipboardList className="h-4 w-4 text-[var(--primary)]" />
-                  Query Evaluasi
-                </h2>
-                <Badge variant="emerald">{queries.length}</Badge>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {isAdmin && (
-                <form onSubmit={handleCreateQuery} className="flex gap-2">
-                  <Input
-                    value={newQueryText}
-                    onChange={(e) => setNewQueryText(e.target.value)}
-                    placeholder="Query baru..."
-                    className="h-9 text-sm"
-                  />
-                  <Button
-                    type="submit"
-                    size="sm"
-                    disabled={creatingQuery || !newQueryText.trim()}
-                    className="h-9 shrink-0"
-                  >
-                    <Plus className="h-4 w-4" />
-                  </Button>
-                </form>
-              )}
-              <div className="relative">
-                <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+        <aside className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 lg:col-span-4 lg:self-start">
+          <div className="mb-3 flex items-baseline justify-between">
+            <h2 className="text-sm font-semibold text-[var(--text)]">
+              Query evaluasi
+            </h2>
+            <span className="font-mono text-xs text-[var(--text-muted)]">
+              {queries.length}
+            </span>
+          </div>
+
+          <div className="space-y-2.5">
+            {isAdmin && (
+              <form onSubmit={handleCreateQuery} className="flex gap-2">
                 <Input
-                  value={querySearch}
-                  onChange={(e) => setQuerySearch(e.target.value)}
-                  placeholder="Filter daftar query..."
-                  className="h-9 pl-8 text-xs"
+                  value={newQueryText}
+                  onChange={(e) => setNewQueryText(e.target.value)}
+                  placeholder="Query baru..."
+                  className="h-9 text-xs"
                 />
-              </div>
-              <div className="max-h-[460px] space-y-1.5 overflow-y-auto pr-1">
-                {loadingQueries ? (
-                  <div className="flex items-center justify-center py-8 text-xs text-[var(--text-muted)]">
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Memuat...
-                  </div>
-                ) : (
-                  filteredQueries.map((q) => {
-                    const active = q.id === selectedId;
-                    return (
-                      <button
-                        key={q.id}
-                        type="button"
-                        onClick={() => setSelectedId(q.id)}
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={creatingQuery || !newQueryText.trim()}
+                  className="h-9 shrink-0"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                </Button>
+              </form>
+            )}
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+              <Input
+                value={querySearch}
+                onChange={(e) => setQuerySearch(e.target.value)}
+                placeholder="Saring query..."
+                className="h-8 pl-8 text-xs"
+              />
+            </div>
+            <div className="max-h-[460px] divide-y divide-[var(--border)] overflow-y-auto border-t border-[var(--border)]">
+              {loadingQueries ? (
+                <div className="flex items-center justify-center py-8 text-xs text-[var(--text-muted)]">
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Memuat...
+                </div>
+              ) : (
+                filteredQueries.map((q) => {
+                  const active = q.id === selectedId;
+                  return (
+                    <button
+                      key={q.id}
+                      type="button"
+                      onClick={() => setSelectedId(q.id)}
+                      className={cn(
+                        "w-full px-2 py-2.5 text-left transition-colors cursor-pointer",
+                        active
+                          ? "bg-[var(--primary-soft)]/70"
+                          : "hover:bg-[var(--surface-muted)]/60"
+                      )}
+                    >
+                      <p
                         className={cn(
-                          "w-full rounded-xl border px-3 py-2.5 text-left transition-colors cursor-pointer",
-                          active
-                            ? "border-[var(--primary)] bg-[var(--primary-soft)]"
-                            : "border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-muted)]"
+                          "truncate text-sm font-medium",
+                          active ? "text-[var(--primary)]" : "text-[var(--text)]"
                         )}
                       >
-                        <p
-                          className={cn(
-                            "truncate text-sm font-medium",
-                            active ? "text-[var(--primary)]" : "text-[var(--text)]"
-                          )}
-                        >
-                          {q.text}
-                        </p>
-                        <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-                          {q.relevant_count} ayat relevan
-                        </p>
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+                        {q.text}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                        {q.relevant_count} ayat relevan
+                      </p>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </aside>
 
         {/* Right Canvas */}
         <div className="space-y-5 lg:col-span-8">
-          {/* Ground Truth Strip */}
           {selectedQuery && (
-            <Card>
-              <CardContent className="flex flex-wrap items-center justify-between gap-3 py-3.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <BookOpen className="h-4 w-4 text-[var(--primary)]" />
-                  <span className="text-sm font-semibold text-[var(--text)]">
-                    &ldquo;{selectedQuery.text}&rdquo;
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-xs">
+              <div className="flex flex-wrap items-baseline gap-2">
+                <span className="text-sm font-semibold text-[var(--text)]">
+                  {selectedQuery.text}
+                </span>
+                <span className="font-mono text-[var(--text-muted)]">
+                  {relevantTotal} ayat relevan
+                </span>
+                {relevantRefs.slice(0, 5).map((ref) => (
+                  <span
+                    key={ref}
+                    className="rounded border border-[var(--border)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]"
+                  >
+                    {ref}
                   </span>
-                  <Badge variant="teal">{relevantTotal} ground truth</Badge>
-                  {relevantRefs.slice(0, 5).map((ref) => (
-                    <span
-                      key={ref}
-                      className="rounded bg-[var(--surface-muted)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-muted)]"
-                    >
-                      {ref}
-                    </span>
-                  ))}
-                  {relevantRefs.length > 5 && (
-                    <span className="text-[11px] text-[var(--text-muted)]">
-                      +{relevantRefs.length - 5}
-                    </span>
-                  )}
-                </div>
-                <div className="flex flex-wrap gap-2">
+                ))}
+                {relevantRefs.length > 5 && (
+                  <span className="text-[11px] text-[var(--text-muted)]">
+                    +{relevantRefs.length - 5}
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setDetailOpen(true)}
+                >
+                  Ayat
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setLogsOpen(true)}
+                >
+                  Log
+                </Button>
+                {isAdmin && (
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() => setDetailOpen(true)}
+                    onClick={() => setImportOpen(true)}
                   >
-                    <Eye className="h-3.5 w-3.5" />
-                    Ayat
+                    Import
                   </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setLogsOpen(true)}
-                  >
-                    <History className="h-3.5 w-3.5" />
-                    Log
-                  </Button>
-                  {isAdmin && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setImportOpen(true)}
-                    >
-                      <FileSpreadsheet className="h-3.5 w-3.5 text-[var(--primary)]" />
-                      Import
-                    </Button>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
+                )}
+              </div>
+            </div>
           )}
 
-          {/* Advanced Multi-View Config */}
+          {/* Config Panel */}
           {selectedQuery && (
-            <Card>
-              <CardHeader>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--text)]">
-                    <SlidersHorizontal className="h-4 w-4 text-[var(--primary)]" />
-                    Pengaturan Multi-View Lanjutan
-                  </h2>
-                  <div className="flex flex-wrap gap-1.5">
-                    {QUICK_PRESETS.map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => applyPreset(p.id)}
-                        className={cn(
-                          "rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer",
-                          activePreset === p.id
-                            ? "bg-[var(--primary)] text-white"
-                            : "border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:bg-[var(--surface-muted)]"
-                        )}
-                      >
-                        {p.label}
-                      </button>
-                    ))}
-                  </div>
+            <section className="space-y-5 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-[var(--text)]">
+                  Konfigurasi Multi-View
+                </h2>
+                <div className="flex flex-wrap gap-1.5">
+                  {QUICK_PRESETS.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => applyPreset(p.id)}
+                      className={cn(
+                        "rounded-md border px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer",
+                        activePreset === p.id
+                          ? "border-[var(--primary)] bg-[var(--primary)] text-white"
+                          : "border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]"
+                      )}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
                 </div>
-              </CardHeader>
-              <CardContent className="space-y-5">
-                {/* Strategy + Methods + Limit */}
-                <div className="grid gap-4 sm:grid-cols-3">
-                  <div>
-                    <label
-                      htmlFor="adv-strategy"
-                      className="mb-1 block text-xs font-medium text-[var(--text)]"
-                    >
-                      Strategi Multi-View
-                    </label>
-                    <select
-                      id="adv-strategy"
-                      value={strategy}
-                      onChange={(e) =>
-                        setStrategy(e.target.value as MultiViewMethodMode)
-                      }
-                      className="h-9 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs text-[var(--text)] focus:border-[var(--primary)] focus:outline-none"
-                    >
-                      <option value="all">Semua (Perbandingan 3 Strategi)</option>
-                      <option value="weighted">Weighted Averaging</option>
-                      <option value="voting">Voting (≥2 Model)</option>
-                      <option value="meta">Meta Multi-View (Skor + Rank)</option>
-                    </select>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div>
+                  <label
+                    htmlFor="adv-strategy"
+                    className="mb-1 block text-xs text-[var(--text-muted)]"
+                  >
+                    Strategi Multi-View
+                  </label>
+                  <select
+                    id="adv-strategy"
+                    value={strategy}
+                    onChange={(e) =>
+                      setStrategy(e.target.value as MultiViewMethodMode)
+                    }
+                    className="h-9 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs text-[var(--text)] focus:border-[var(--primary)] focus:outline-none"
+                  >
+                    <option value="all">Semua (bandingkan 3 strategi)</option>
+                    <option value="weighted">Weighted averaging</option>
+                    <option value="voting">Voting (≥ 2 model)</option>
+                    <option value="meta">Meta Multi-View (skor + rank)</option>
+                  </select>
+                </div>
+                <div>
+                  <label
+                    htmlFor="adv-limit"
+                    className="mb-1 block text-xs text-[var(--text-muted)]"
+                  >
+                    Batas hasil (0 = tanpa batas)
+                  </label>
+                  <Input
+                    id="adv-limit"
+                    type="number"
+                    min={0}
+                    max={500}
+                    value={resultLimit}
+                    onChange={(e) =>
+                      setResultLimit(
+                        Math.max(0, Math.min(500, Number(e.target.value) || 0))
+                      )
+                    }
+                    className="h-9 text-xs"
+                  />
+                </div>
+                <div className="flex flex-col justify-end">
+                  <label className="flex h-9 cursor-pointer items-center gap-2 rounded-xl border border-[var(--border)] px-3 text-xs text-[var(--text)]">
+                    <input
+                      type="checkbox"
+                      checked={useVotingFilter}
+                      onChange={(e) => setUseVotingFilter(e.target.checked)}
+                      className="h-3.5 w-3.5 rounded accent-emerald-600"
+                    />
+                    Filter voting (≥ 2 model)
+                  </label>
+                </div>
+              </div>
+
+              <div className="grid gap-4 border-t border-[var(--border)] pt-4 sm:grid-cols-4">
+                {(
+                  [
+                    ["Bobot W2V", w2vWeight, setW2vWeight, 0, 2, 0.1, true],
+                    ["Bobot FT", ftWeight, setFtWeight, 0, 2, 0.1, true],
+                    ["Bobot GloVe", gloveWeight, setGloveWeight, 0, 2, 0.1, true],
+                    ["Voting bonus", votingBonus, setVotingBonus, 0, 0.5, 0.01, false],
+                  ] as const
+                ).map(([lbl, val, setter, min, max, step, showImpact]) => (
+                  <div key={lbl} className="space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-[var(--text-muted)]">{lbl}</span>
+                      <span className="font-mono font-semibold text-[var(--text)]">
+                        {val.toFixed(2)}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={min}
+                      max={max}
+                      step={step}
+                      value={val}
+                      onChange={(e) => {
+                        setter(Number(e.target.value));
+                        setActivePreset("");
+                      }}
+                      className="h-2 w-full cursor-pointer accent-emerald-600"
+                    />
+                    {showImpact && (
+                      <p className="text-[10px] text-[var(--text-muted)]">
+                        {weightImpactLabel(val)}
+                      </p>
+                    )}
                   </div>
-                  <div>
-                    <label
-                      htmlFor="adv-limit"
-                      className="mb-1 block text-xs font-medium text-[var(--text)]"
-                    >
-                      Batas Hasil (0 = Tanpa Batas)
-                    </label>
-                    <Input
-                      id="adv-limit"
-                      type="number"
-                      min={0}
-                      max={500}
-                      value={resultLimit}
-                      onChange={(e) =>
-                        setResultLimit(
-                          Math.max(0, Math.min(500, Number(e.target.value) || 0))
-                        )
-                      }
-                      className="h-9 text-xs"
+                ))}
+              </div>
+
+              <div className="grid gap-4 border-t border-[var(--border)] pt-4 sm:grid-cols-4">
+                {(
+                  [
+                    ["Threshold W2V", w2vTh, setW2vTh],
+                    ["Threshold FT", ftTh, setFtTh],
+                    ["Threshold GloVe", gloveTh, setGloveTh],
+                    ["Threshold Multi-View", ensTh, setEnsTh],
+                  ] as const
+                ).map(([lbl, val, setter]) => (
+                  <div key={lbl} className="space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-[var(--text-muted)]">{lbl}</span>
+                      <span className="font-mono font-semibold text-[var(--primary)]">
+                        {val.toFixed(2)}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0.05}
+                      max={0.95}
+                      step={0.05}
+                      value={val}
+                      onChange={(e) => {
+                        setter(Number(e.target.value));
+                        setActivePreset("");
+                      }}
+                      className="h-2 w-full cursor-pointer accent-emerald-600"
                     />
                   </div>
-                  <div className="flex flex-col justify-end">
-                    <label className="flex h-9 cursor-pointer items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg)]/50 px-3 text-xs text-[var(--text)]">
-                      <input
-                        type="checkbox"
-                        checked={useVotingFilter}
-                        onChange={(e) => setUseVotingFilter(e.target.checked)}
-                        className="h-3.5 w-3.5 rounded accent-emerald-600"
-                      />
-                      Filter Voting (≥2 model)
-                    </label>
-                  </div>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-5 border-t border-[var(--border)] pt-4">
+                {(
+                  [
+                    ["word2vec", "Word2Vec"],
+                    ["fasttext", "FastText"],
+                    ["glove", "GloVe"],
+                    ["multiview", "Multi-View"],
+                  ] as const
+                ).map(([id, lbl]) => (
+                  <label
+                    key={id}
+                    className="flex cursor-pointer items-center gap-2 text-xs text-[var(--text)]"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selectedMethods.includes(id)}
+                      onChange={() =>
+                        setSelectedMethods((prev) =>
+                          prev.includes(id)
+                            ? prev.filter((m) => m !== id)
+                            : [...prev, id]
+                        )
+                      }
+                      className="h-3.5 w-3.5 rounded accent-emerald-600"
+                    />
+                    {lbl}
+                  </label>
+                ))}
+              </div>
+
+              {runError && <Alert variant="error">{runError}</Alert>}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={sweepModel}
+                    onChange={(e) =>
+                      setSweepModel(e.target.value as SweepModelType)
+                    }
+                    aria-label="Model untuk sweep threshold"
+                    className="h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-xs text-[var(--text)]"
+                  >
+                    <option value="multiview">Sweep: Multi-View</option>
+                    <option value="word2vec">Sweep: Word2Vec</option>
+                    <option value="fasttext">Sweep: FastText</option>
+                    <option value="glove">Sweep: GloVe</option>
+                  </select>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={sweeping || relevantTotal === 0}
+                    onClick={handleRunSweep}
+                  >
+                    {sweeping && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    Sensitivitas threshold
+                  </Button>
                 </div>
 
-                {/* Weights */}
-                <div className="grid gap-4 border-t border-[var(--border)] pt-4 sm:grid-cols-4">
-                  {(
-                    [
-                      ["Bobot W2V", w2vWeight, setW2vWeight, 0, 2, 0.1, true],
-                      ["Bobot FT", ftWeight, setFtWeight, 0, 2, 0.1, true],
-                      ["Bobot GloVe", gloveWeight, setGloveWeight, 0, 2, 0.1, true],
-                      ["Voting Bonus", votingBonus, setVotingBonus, 0, 0.5, 0.01, false],
-                    ] as const
-                  ).map(([lbl, val, setter, min, max, step, showImpact]) => (
-                    <div key={lbl} className="space-y-1">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-medium text-[var(--text)]">{lbl}</span>
-                        <span className="font-mono font-semibold text-[var(--primary)]">
-                          {val.toFixed(2)}
-                        </span>
-                      </div>
-                      <input
-                        type="range"
-                        min={min}
-                        max={max}
-                        step={step}
-                        value={val}
-                        onChange={(e) => {
-                          setter(Number(e.target.value));
-                          setActivePreset("");
-                        }}
-                        className="h-2 w-full cursor-pointer accent-emerald-600"
-                      />
-                      {showImpact && (
-                        <p className="text-[10px] text-[var(--text-muted)]">
-                          Pengaruh: {weightImpactLabel(val)}
-                        </p>
-                      )}
-                    </div>
-                  ))}
-                </div>
+                <Button
+                  type="button"
+                  disabled={running || relevantTotal === 0}
+                  onClick={handleRunAdvanced}
+                >
+                  {running ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Play className="h-4 w-4" />
+                  )}
+                  Jalankan evaluasi
+                </Button>
+              </div>
+            </section>
+          )}
 
-                {/* Per-Model Thresholds (DECIMAL ONLY - NO %) */}
-                <div className="grid gap-4 border-t border-[var(--border)] pt-4 sm:grid-cols-4">
+          {/* Results Area */}
+          {(runResult || sweepData) && (
+            <section className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+              <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--border)]">
+                <div role="tablist" className="flex flex-wrap items-center gap-5">
                   {(
                     [
-                      ["Th Word2Vec", w2vTh, setW2vTh],
-                      ["Th FastText", ftTh, setFtTh],
-                      ["Th GloVe", gloveTh, setGloveTh],
-                      ["Th Multi-View", ensTh, setEnsTh],
-                    ] as const
-                  ).map(([lbl, val, setter]) => (
-                    <div key={lbl} className="space-y-1">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-medium text-[var(--text)]">{lbl}</span>
-                        <span className="rounded bg-[var(--primary-soft)] px-1.5 py-0.5 font-mono font-semibold text-[var(--primary)]">
-                          {val.toFixed(2)}
-                        </span>
-                      </div>
-                      <input
-                        type="range"
-                        min={0.05}
-                        max={0.95}
-                        step={0.05}
-                        value={val}
-                        onChange={(e) => {
-                          setter(Number(e.target.value));
-                          setActivePreset("");
-                        }}
-                        className="h-2 w-full cursor-pointer accent-emerald-600"
-                      />
-                    </div>
-                  ))}
-                </div>
-
-                {/* Method Checkboxes */}
-                <div className="flex flex-wrap items-center gap-4 border-t border-[var(--border)] pt-4">
-                  {(
-                    [
-                      ["word2vec", "Word2Vec"],
-                      ["fasttext", "FastText"],
-                      ["glove", "GloVe"],
-                      ["multiview", "Multi-View"],
+                      ["table", "Tabel"],
+                      ["chart", "Grafik"],
+                      ["compare", "Perbandingan Multi-View"],
+                      ["sweep", "Sensitivitas"],
                     ] as const
                   ).map(([id, lbl]) => (
-                    <label
+                    <button
                       key={id}
-                      className="flex cursor-pointer items-center gap-1.5 text-xs text-[var(--text)]"
+                      type="button"
+                      role="tab"
+                      aria-selected={viewTab === id}
+                      onClick={() => setViewTab(id)}
+                      className={cn(
+                        "-mb-px border-b-2 pb-2.5 text-xs font-semibold transition-colors sm:text-sm cursor-pointer",
+                        viewTab === id
+                          ? "border-[var(--primary)] text-[var(--primary)]"
+                          : "border-transparent text-[var(--text-muted)] hover:text-[var(--text)]"
+                      )}
                     >
-                      <input
-                        type="checkbox"
-                        checked={selectedMethods.includes(id)}
-                        onChange={() =>
-                          setSelectedMethods((prev) =>
-                            prev.includes(id)
-                              ? prev.filter((m) => m !== id)
-                              : [...prev, id]
-                          )
-                        }
-                        className="h-3.5 w-3.5 rounded accent-emerald-600"
-                      />
                       {lbl}
-                    </label>
+                    </button>
                   ))}
                 </div>
 
-                {runError && <Alert variant="error">{runError}</Alert>}
-
-                <div className="flex flex-wrap items-center justify-end gap-2">
-                  <div className="mr-auto flex items-center gap-2">
-                    <select
-                      value={sweepModel}
-                      onChange={(e) =>
-                        setSweepModel(e.target.value as SweepModelType)
-                      }
-                      aria-label="Model untuk sweep threshold"
-                      className="h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 text-xs text-[var(--text)]"
-                    >
-                      <option value="multiview">Sweep: Multi-View</option>
-                      <option value="word2vec">Sweep: Word2Vec</option>
-                      <option value="fasttext">Sweep: FastText</option>
-                      <option value="glove">Sweep: GloVe</option>
-                    </select>
+                {runResult && (
+                  <div className="flex items-center gap-2 pb-2">
+                    {runResult.is_overridden && (
+                      <span className="font-mono text-[11px] text-amber-700 dark:text-amber-400">
+                        baseline V3 aktif
+                      </span>
+                    )}
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
-                      disabled={sweeping || relevantTotal === 0}
-                      onClick={handleRunSweep}
+                      onClick={handleExportCsv}
                     >
-                      {sweeping ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Activity className="h-3.5 w-3.5" />
-                      )}
-                      Sensitivitas Threshold
+                      <Download className="h-3.5 w-3.5" />
+                      CSV
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleExportJson}
+                    >
+                      <FileJson className="h-3.5 w-3.5" />
+                      JSON
                     </Button>
                   </div>
+                )}
+              </div>
 
-                  <Button
-                    type="button"
-                    disabled={running || relevantTotal === 0}
-                    onClick={handleRunAdvanced}
-                  >
-                    {running ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Play className="h-4 w-4" />
-                    )}
-                    Jalankan Evaluasi {mode.toUpperCase()}
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Results Area with 4 View Tabs */}
-          {(runResult || sweepData) && (
-            <Card>
-              <CardHeader>
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="inline-flex flex-wrap gap-1 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-1">
-                    {(
-                      [
-                        ["table", "Tabel", Table2],
-                        ["chart", "Grafik", BarChart3],
-                        ["compare", "Perbandingan Multi-View", GitCompareArrows],
-                        ["sweep", "Sensitivitas", Activity],
-                      ] as const
-                    ).map(([id, lbl, Icon]) => (
-                      <button
-                        key={id}
-                        type="button"
-                        onClick={() => setViewTab(id)}
-                        className={cn(
-                          "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer",
-                          viewTab === id
-                            ? "bg-[var(--primary)] text-white"
-                            : "text-[var(--text-muted)] hover:bg-[var(--surface-muted)]"
-                        )}
-                      >
-                        <Icon className="h-3.5 w-3.5" />
-                        {lbl}
-                      </button>
-                    ))}
-                  </div>
-
-                  {runResult && (
-                    <div className="flex items-center gap-2">
-                      {runResult.is_overridden && (
-                        <Badge variant="amber">Baseline V3 Aktif</Badge>
-                      )}
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={handleExportCsv}
-                      >
-                        <Download className="h-3.5 w-3.5" />
-                        CSV
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={handleExportJson}
-                      >
-                        <FileJson className="h-3.5 w-3.5" />
-                        JSON
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {viewTab === "table" && runResult && (
-                  <div className="overflow-x-auto rounded-xl border border-[var(--border)]">
-                    <table className="w-full text-left text-xs">
-                      <thead className="bg-[var(--surface-muted)] text-[var(--text-muted)]">
-                        <tr>
-                          <th className="px-3 py-2.5 font-semibold">Metode</th>
-                          <th className="px-2.5 py-2.5 text-center font-semibold">
-                            Threshold
-                          </th>
-                          <th className="px-2.5 py-2.5 text-right font-semibold">TP</th>
-                          <th className="px-2.5 py-2.5 text-right font-semibold">FP</th>
-                          <th className="px-2.5 py-2.5 text-right font-semibold">FN</th>
-                          <th className="px-2.5 py-2.5 text-right font-semibold">P</th>
-                          <th className="px-2.5 py-2.5 text-right font-semibold">R</th>
-                          <th className="px-2.5 py-2.5 text-right font-semibold">F1</th>
-                          <th className="px-2.5 py-2.5 text-right font-semibold">Acc</th>
-                          <th className="px-2.5 py-2.5 text-right font-semibold">Waktu</th>
-                          <th className="px-2.5 py-2.5 text-center font-semibold">Ayat</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[var(--border)]">
-                        {runResult.results.map((r: EvaluationAdvancedMethodResult) => {
+              {viewTab === "table" && runResult && (
+                <div className="overflow-x-auto rounded-xl border border-[var(--border)]">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-muted)]">
+                      <tr>
+                        <th className="px-3 py-2 font-semibold">Metode</th>
+                        <th className="px-2.5 py-2 text-center font-semibold">
+                          Threshold
+                        </th>
+                        <th className="px-2.5 py-2 text-right font-semibold">TP</th>
+                        <th className="px-2.5 py-2 text-right font-semibold">FP</th>
+                        <th className="px-2.5 py-2 text-right font-semibold">FN</th>
+                        <th className="px-2.5 py-2 text-right font-semibold">P</th>
+                        <th className="px-2.5 py-2 text-right font-semibold">R</th>
+                        <th className="px-2.5 py-2 text-right font-semibold">F1</th>
+                        <th className="px-2.5 py-2 text-right font-semibold">Acc</th>
+                        <th className="px-2.5 py-2 text-right font-semibold">
+                          Waktu
+                        </th>
+                        <th className="px-2.5 py-2 text-center font-semibold">
+                          Ayat
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--border)]">
+                      {runResult.results.map(
+                        (r: EvaluationAdvancedMethodResult) => {
                           const isBest =
                             !r.error &&
                             runResult.summary.best_method === r.method;
@@ -1003,20 +963,28 @@ export function EvaluationV3V4Client({ mode }: { mode: "v2" | "v3" }) {
                               key={r.method}
                               className={cn(
                                 isBest
-                                  ? "bg-emerald-50/70 font-semibold dark:bg-emerald-950/30"
-                                  : "hover:bg-[var(--surface-muted)]/30"
+                                  ? "bg-emerald-50/60 dark:bg-emerald-950/25"
+                                  : "hover:bg-[var(--surface-muted)]/40"
                               )}
                             >
                               <td className="px-3 py-2.5 text-[var(--text)]">
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                  <span>{r.label}</span>
-                                  {isBest && <Badge variant="emerald">Terbaik</Badge>}
+                                <div className="flex flex-wrap items-baseline gap-2">
+                                  <span className={cn(isBest && "font-semibold")}>
+                                    {r.label}
+                                  </span>
+                                  {isBest && (
+                                    <span className="font-mono text-[10px] text-[var(--primary)]">
+                                      tertinggi
+                                    </span>
+                                  )}
                                   {r.is_custom_override && (
-                                    <Badge variant="amber">Baseline</Badge>
+                                    <span className="font-mono text-[10px] text-amber-700 dark:text-amber-400">
+                                      baseline
+                                    </span>
                                   )}
                                 </div>
                                 {r.error && (
-                                  <p className="mt-0.5 text-[11px] font-normal text-red-600 dark:text-red-400">
+                                  <p className="mt-0.5 text-[11px] text-red-600 dark:text-red-400">
                                     {r.error}
                                   </p>
                                 )}
@@ -1050,17 +1018,14 @@ export function EvaluationV3V4Client({ mode }: { mode: "v2" | "v3" }) {
                                   <td className="px-2.5 py-2.5 text-right font-mono">
                                     {r.recall.toFixed(4)}
                                   </td>
-                                  <td className="px-2.5 py-2.5 text-right font-mono text-[var(--primary)]">
+                                  <td className="px-2.5 py-2.5 text-right font-mono font-semibold text-[var(--primary)]">
                                     {r.f1.toFixed(4)}
                                   </td>
                                   <td className="px-2.5 py-2.5 text-right font-mono text-[var(--text-muted)]">
                                     {r.accuracy.toFixed(4)}
                                   </td>
                                   <td className="whitespace-nowrap px-2.5 py-2.5 text-right font-mono text-[var(--text-muted)]">
-                                    <span className="inline-flex items-center gap-0.5">
-                                      <Clock className="h-3 w-3" />
-                                      {r.exec_time_ms.toFixed(1)} ms
-                                    </span>
+                                    {r.exec_time_ms.toFixed(1)} ms
                                   </td>
                                   <td className="px-2.5 py-2.5 text-center">
                                     {r.is_custom_override ? (
@@ -1068,208 +1033,216 @@ export function EvaluationV3V4Client({ mode }: { mode: "v2" | "v3" }) {
                                         Agregat
                                       </span>
                                     ) : (
-                                      <Button
+                                      <button
                                         type="button"
-                                        variant="outline"
-                                        size="sm"
                                         onClick={() => setFoundModalResult(r)}
-                                        className="h-7 px-2 text-[11px]"
+                                        className="font-medium text-[var(--primary)] hover:underline cursor-pointer"
                                       >
                                         Lihat
-                                      </Button>
+                                      </button>
                                     )}
                                   </td>
                                 </>
                               )}
                             </tr>
                           );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
+                        }
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              )}
 
-                {viewTab === "chart" && (
-                  chartData.length > 0 ? (
-                    <MetricsBarChartSvg data={chartData} />
-                  ) : (
-                    <p className="py-8 text-center text-xs text-[var(--text-muted)]">
-                      Jalankan evaluasi untuk melihat grafik batang.
-                    </p>
-                  )
-                )}
+              {viewTab === "chart" &&
+                (chartData.length > 0 ? (
+                  <MetricsBarChartSvg data={chartData} />
+                ) : (
+                  <p className="py-8 text-center text-xs text-[var(--text-muted)]">
+                    Jalankan evaluasi untuk melihat grafik batang.
+                  </p>
+                ))}
 
-                {viewTab === "compare" && (
-                  <div className="space-y-4">
-                    {runResult?.multiview_analysis && (
-                      <div className="grid gap-3 sm:grid-cols-4">
-                        <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 dark:border-emerald-800/60 dark:bg-emerald-950/30">
-                          <p className="flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
-                            <Trophy className="h-3.5 w-3.5" />
-                            Best F1
-                          </p>
-                          <p className="mt-1 truncate text-xs font-semibold">
-                            {runResult.multiview_analysis.best_f1_label}
-                          </p>
-                          <p className="font-mono text-xs text-[var(--primary)]">
-                            {runResult.multiview_analysis.best_f1.toFixed(4)}
-                          </p>
-                        </div>
-                        <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)]/60 p-3">
-                          <p className="text-[11px] text-[var(--text-muted)]">
-                            Best Precision
-                          </p>
-                          <p className="mt-1 truncate text-xs font-semibold">
-                            {runResult.multiview_analysis.best_precision_label}
-                          </p>
-                          <p className="font-mono text-xs">
-                            {runResult.multiview_analysis.best_precision.toFixed(4)}
-                          </p>
-                        </div>
-                        <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)]/60 p-3">
-                          <p className="text-[11px] text-[var(--text-muted)]">
-                            Best Recall
-                          </p>
-                          <p className="mt-1 truncate text-xs font-semibold">
-                            {runResult.multiview_analysis.best_recall_label}
-                          </p>
-                          <p className="font-mono text-xs">
-                            {runResult.multiview_analysis.best_recall.toFixed(4)}
-                          </p>
-                        </div>
-                        <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)]/60 p-3">
-                          <p className="flex items-center gap-1 text-[11px] text-[var(--text-muted)]">
-                            <Zap className="h-3.5 w-3.5 text-amber-500" />
-                            Tercepat
-                          </p>
-                          <p className="mt-1 truncate text-xs font-semibold">
-                            {runResult.multiview_analysis.fastest_label}
-                          </p>
-                          <p className="font-mono text-xs">
-                            {runResult.multiview_analysis.fastest_ms.toFixed(1)} ms
-                          </p>
-                        </div>
-                      </div>
-                    )}
-
-                    {multiviewRows.length > 0 ? (
-                      <div className="grid gap-3 sm:grid-cols-3">
-                        {multiviewRows.map((row) => (
-                          <div
-                            key={row.method}
-                            className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--bg)]/60 p-4"
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <p className="text-xs font-bold text-[var(--text)]">
-                                {row.label}
-                              </p>
-                              {row.is_custom_override && (
-                                <Badge variant="amber">Baseline</Badge>
-                              )}
-                            </div>
-                            <div className="grid grid-cols-3 gap-2 text-center">
-                              <div className="rounded-lg bg-[var(--surface)] p-2">
-                                <p className="text-[10px] text-[var(--text-muted)]">P</p>
-                                <p className="font-mono text-xs font-bold">
-                                  {row.precision.toFixed(3)}
-                                </p>
-                              </div>
-                              <div className="rounded-lg bg-[var(--surface)] p-2">
-                                <p className="text-[10px] text-[var(--text-muted)]">R</p>
-                                <p className="font-mono text-xs font-bold">
-                                  {row.recall.toFixed(3)}
-                                </p>
-                              </div>
-                              <div className="rounded-lg bg-[var(--primary-soft)] p-2">
-                                <p className="text-[10px] text-[var(--primary)]">F1</p>
-                                <p className="font-mono text-xs font-bold text-[var(--primary)]">
-                                  {row.f1.toFixed(3)}
-                                </p>
-                              </div>
-                            </div>
-                            <p className="text-[11px] text-[var(--text-muted)]">
-                              TP: {row.true_positive} · FP: {row.false_positive} ·
-                              FN: {row.false_negative}
-                            </p>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="py-8 text-center text-xs text-[var(--text-muted)]">
-                        Pilih strategi <strong>Semua (Perbandingan 3 Strategi)</strong>{" "}
-                        dan jalankan evaluasi.
-                      </p>
-                    )}
-                  </div>
-                )}
-
-                {viewTab === "sweep" && (
-                  sweepData ? (
-                    sweepData.error ? (
-                      <Alert variant="error">{sweepData.error}</Alert>
-                    ) : (
-                      <div className="space-y-4">
-                        <p className="text-xs text-[var(--text-muted)]">
-                          Sweep model{" "}
-                          <strong className="uppercase">{sweepData.model}</strong>{" "}
-                          selesai dalam{" "}
-                          <strong className="font-mono">
-                            {sweepData.exec_time_ms.toFixed(1)} ms
-                          </strong>{" "}
-                          ({sweepData.points.length} titik threshold).
+              {viewTab === "compare" && (
+                <div className="space-y-4">
+                  {runResult?.multiview_analysis && (
+                    <div className="grid grid-cols-2 divide-y divide-[var(--border)] rounded-xl border border-[var(--border)] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+                      <div className="p-3">
+                        <p className="text-[11px] text-[var(--text-muted)]">
+                          F1 tertinggi
                         </p>
-                        <MetricsTrendChartSvg
-                          points={sweepData.points.map((p) => ({
-                            label: p.threshold.toFixed(2),
-                            precision: p.precision,
-                            recall: p.recall,
-                            f1: p.f1,
-                          }))}
-                          xAxisLabel="Nilai Threshold (Desimal)"
-                        />
-                        <div className="overflow-x-auto rounded-xl border border-[var(--border)]">
-                          <table className="w-full text-left text-xs">
-                            <thead className="bg-[var(--surface-muted)] text-[var(--text-muted)]">
-                              <tr>
-                                <th className="px-3 py-2 font-semibold">Threshold</th>
-                                <th className="px-3 py-2 text-right font-semibold">TP</th>
-                                <th className="px-3 py-2 text-right font-semibold">FP</th>
-                                <th className="px-3 py-2 text-right font-semibold">FN</th>
-                                <th className="px-3 py-2 text-right font-semibold">P</th>
-                                <th className="px-3 py-2 text-right font-semibold">R</th>
-                                <th className="px-3 py-2 text-right font-semibold">F1</th>
-                                <th className="px-3 py-2 text-right font-semibold">Ditemukan</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-[var(--border)]">
-                              {sweepData.points.map((p) => (
-                                <tr key={p.threshold}>
-                                  <td className="px-3 py-2 font-mono font-semibold text-[var(--primary)]">
-                                    {p.threshold.toFixed(2)}
-                                  </td>
-                                  <td className="px-3 py-2 text-right font-mono">{p.true_positive}</td>
-                                  <td className="px-3 py-2 text-right font-mono">{p.false_positive}</td>
-                                  <td className="px-3 py-2 text-right font-mono">{p.false_negative}</td>
-                                  <td className="px-3 py-2 text-right font-mono">{p.precision.toFixed(4)}</td>
-                                  <td className="px-3 py-2 text-right font-mono">{p.recall.toFixed(4)}</td>
-                                  <td className="px-3 py-2 text-right font-mono font-semibold">{p.f1.toFixed(4)}</td>
-                                  <td className="px-3 py-2 text-right font-mono">{p.total_found}</td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
+                        <p className="mt-0.5 font-mono text-base font-bold text-[var(--primary)]">
+                          {runResult.multiview_analysis.best_f1.toFixed(4)}
+                        </p>
+                        <p className="truncate text-[11px] text-[var(--text-muted)]">
+                          {runResult.multiview_analysis.best_f1_label}
+                        </p>
                       </div>
-                    )
+                      <div className="p-3">
+                        <p className="text-[11px] text-[var(--text-muted)]">
+                          Precision tertinggi
+                        </p>
+                        <p className="mt-0.5 font-mono text-base font-bold text-[var(--text)]">
+                          {runResult.multiview_analysis.best_precision.toFixed(4)}
+                        </p>
+                        <p className="truncate text-[11px] text-[var(--text-muted)]">
+                          {runResult.multiview_analysis.best_precision_label}
+                        </p>
+                      </div>
+                      <div className="p-3">
+                        <p className="text-[11px] text-[var(--text-muted)]">
+                          Recall tertinggi
+                        </p>
+                        <p className="mt-0.5 font-mono text-base font-bold text-[var(--text)]">
+                          {runResult.multiview_analysis.best_recall.toFixed(4)}
+                        </p>
+                        <p className="truncate text-[11px] text-[var(--text-muted)]">
+                          {runResult.multiview_analysis.best_recall_label}
+                        </p>
+                      </div>
+                      <div className="p-3">
+                        <p className="text-[11px] text-[var(--text-muted)]">
+                          Tercepat
+                        </p>
+                        <p className="mt-0.5 font-mono text-base font-bold text-[var(--text)]">
+                          {runResult.multiview_analysis.fastest_ms.toFixed(1)} ms
+                        </p>
+                        <p className="truncate text-[11px] text-[var(--text-muted)]">
+                          {runResult.multiview_analysis.fastest_label}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {multiviewRows.length > 0 ? (
+                    <div className="grid divide-y divide-[var(--border)] rounded-xl border border-[var(--border)] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+                      {multiviewRows.map((row) => (
+                        <div key={row.method} className="space-y-2 p-4 text-xs">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <p className="font-semibold text-[var(--text)]">
+                              {row.label}
+                            </p>
+                            {row.is_custom_override && (
+                              <span className="font-mono text-[10px] text-amber-700 dark:text-amber-400">
+                                baseline
+                              </span>
+                            )}
+                          </div>
+                          <p className="font-mono text-[var(--text)]">
+                            P {row.precision.toFixed(3)} · R{" "}
+                            {row.recall.toFixed(3)} ·{" "}
+                            <span className="font-semibold text-[var(--primary)]">
+                              F1 {row.f1.toFixed(3)}
+                            </span>
+                          </p>
+                          <p className="font-mono text-[11px] text-[var(--text-muted)]">
+                            TP {row.true_positive} · FP {row.false_positive} · FN{" "}
+                            {row.false_negative}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
                   ) : (
                     <p className="py-8 text-center text-xs text-[var(--text-muted)]">
-                      Klik tombol <strong>Sensitivitas Threshold</strong> untuk
-                      memetakan kurva Precision/Recall/F1 terhadap threshold.
+                      Pilih strategi Semua (bandingkan 3 strategi) lalu jalankan
+                      evaluasi.
                     </p>
+                  )}
+                </div>
+              )}
+
+              {viewTab === "sweep" &&
+                (sweepData ? (
+                  sweepData.error ? (
+                    <Alert variant="error">{sweepData.error}</Alert>
+                  ) : (
+                    <div className="space-y-4">
+                      <p className="text-xs text-[var(--text-muted)]">
+                        Sweep {sweepData.model},{" "}
+                        <span className="font-mono">
+                          {sweepData.exec_time_ms.toFixed(1)} ms
+                        </span>{" "}
+                        ({sweepData.points.length} titik threshold)
+                      </p>
+                      <MetricsTrendChartSvg
+                        points={sweepData.points.map((p) => ({
+                          label: p.threshold.toFixed(2),
+                          precision: p.precision,
+                          recall: p.recall,
+                          f1: p.f1,
+                        }))}
+                        xAxisLabel="Threshold (desimal)"
+                      />
+                      <div className="overflow-x-auto rounded-xl border border-[var(--border)]">
+                        <table className="w-full text-left text-xs">
+                          <thead className="border-b border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-muted)]">
+                            <tr>
+                              <th className="px-3 py-2 font-semibold">
+                                Threshold
+                              </th>
+                              <th className="px-3 py-2 text-right font-semibold">
+                                TP
+                              </th>
+                              <th className="px-3 py-2 text-right font-semibold">
+                                FP
+                              </th>
+                              <th className="px-3 py-2 text-right font-semibold">
+                                FN
+                              </th>
+                              <th className="px-3 py-2 text-right font-semibold">
+                                P
+                              </th>
+                              <th className="px-3 py-2 text-right font-semibold">
+                                R
+                              </th>
+                              <th className="px-3 py-2 text-right font-semibold">
+                                F1
+                              </th>
+                              <th className="px-3 py-2 text-right font-semibold">
+                                Total
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[var(--border)]">
+                            {sweepData.points.map((p) => (
+                              <tr key={p.threshold}>
+                                <td className="px-3 py-2 font-mono font-semibold text-[var(--primary)]">
+                                  {p.threshold.toFixed(2)}
+                                </td>
+                                <td className="px-3 py-2 text-right font-mono">
+                                  {p.true_positive}
+                                </td>
+                                <td className="px-3 py-2 text-right font-mono">
+                                  {p.false_positive}
+                                </td>
+                                <td className="px-3 py-2 text-right font-mono">
+                                  {p.false_negative}
+                                </td>
+                                <td className="px-3 py-2 text-right font-mono">
+                                  {p.precision.toFixed(4)}
+                                </td>
+                                <td className="px-3 py-2 text-right font-mono">
+                                  {p.recall.toFixed(4)}
+                                </td>
+                                <td className="px-3 py-2 text-right font-mono font-semibold">
+                                  {p.f1.toFixed(4)}
+                                </td>
+                                <td className="px-3 py-2 text-right font-mono">
+                                  {p.total_found}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
                   )
-                )}
-              </CardContent>
-            </Card>
+                ) : (
+                  <p className="py-8 text-center text-xs text-[var(--text-muted)]">
+                    Klik Sensitivitas threshold untuk memetakan kurva Precision,
+                    Recall, dan F1.
+                  </p>
+                ))}
+            </section>
           )}
         </div>
       </div>
@@ -1319,4 +1292,3 @@ export function EvaluationV3V4Client({ mode }: { mode: "v2" | "v3" }) {
     </div>
   );
 }
-

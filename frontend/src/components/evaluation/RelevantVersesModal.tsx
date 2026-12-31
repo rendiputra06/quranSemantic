@@ -120,7 +120,7 @@ export function RelevantVersesModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={`Detail Ayat Relevan — "${queryText}"`}
+      title={`Detail ayat relevan: "${queryText}"`}
       description={`Menampilkan ${items.length} dari ${total} ayat ground truth (muat bertahap 10 ayat).`}
       maxWidthClass="max-w-3xl"
     >

@@ -2,40 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  ChevronRight,
-  Compass,
-  FlaskConical,
-  Microscope,
-  Scale,
-} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const TABS = [
-  {
-    href: "/playground",
-    label: "Pipeline Simulator",
-    icon: FlaskConical,
-    exact: true,
-  },
-  {
-    href: "/playground/indexing",
-    label: "Lab Pengindeksan",
-    icon: Microscope,
-    exact: false,
-  },
-  {
-    href: "/playground/vector-explorer",
-    label: "Vector Explorer",
-    icon: Compass,
-    exact: false,
-  },
-  {
-    href: "/playground/model-inspector",
-    label: "Model Inspector",
-    icon: Scale,
-    exact: false,
-  },
+  { href: "/playground", label: "Pipeline Simulator", exact: true },
+  { href: "/playground/indexing", label: "Lab Pengindeksan", exact: false },
+  { href: "/playground/vector-explorer", label: "Vector Explorer", exact: false },
+  { href: "/playground/model-inspector", label: "Model Inspector", exact: false },
 ];
 
 export default function PlaygroundLayout({
@@ -45,34 +18,34 @@ export default function PlaygroundLayout({
 }) {
   const pathname = usePathname();
   const activeTab =
-    TABS.find((t) => (t.exact ? pathname === t.href : pathname.startsWith(t.href))) ||
-    TABS[0];
+    TABS.find((t) =>
+      t.exact ? pathname === t.href : pathname.startsWith(t.href)
+    ) || TABS[0];
 
   return (
-    <div className="mx-auto max-w-6xl px-4 pt-6 pb-10 sm:px-6">
-      <div className="mb-6 flex flex-col justify-between gap-4 border-b border-[var(--border)] pb-5 sm:flex-row sm:items-center">
+    <div className="mx-auto max-w-6xl px-4 pt-6 pb-12 sm:px-6">
+      <div className="mb-6 flex flex-col justify-between gap-3 border-b border-[var(--border)] lg:flex-row lg:items-end">
         <nav
           aria-label="Breadcrumb"
-          className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]"
+          className="flex shrink-0 items-center gap-1.5 pb-2.5 text-xs text-[var(--text-muted)]"
         >
           <Link href="/" className="hover:text-[var(--primary)]">
             Beranda
           </Link>
-          <ChevronRight className="h-3.5 w-3.5" />
+          <span>/</span>
           <span>Playground</span>
-          <ChevronRight className="h-3.5 w-3.5" />
-          <span className="font-semibold text-[var(--text)]">
+          <span>/</span>
+          <span className="font-medium text-[var(--text)]">
             {activeTab.label}
           </span>
         </nav>
 
         <div
           role="tablist"
-          aria-label="Alat Playground Semantik"
-          className="inline-flex flex-wrap gap-1 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-1 shadow-xs"
+          aria-label="Alat playground semantik"
+          className="flex flex-wrap items-center gap-5 sm:gap-6"
         >
           {TABS.map((tab) => {
-            const Icon = tab.icon;
             const active = tab.exact
               ? pathname === tab.href
               : pathname.startsWith(tab.href);
@@ -83,14 +56,13 @@ export default function PlaygroundLayout({
                 role="tab"
                 aria-selected={active}
                 className={cn(
-                  "inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-medium transition-all sm:text-sm",
+                  "-mb-px border-b-2 pb-2.5 text-sm font-semibold transition-colors",
                   active
-                    ? "bg-[var(--primary)] text-white shadow-xs"
-                    : "text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
+                    ? "border-[var(--primary)] text-[var(--primary)]"
+                    : "border-transparent text-[var(--text-muted)] hover:text-[var(--text)]"
                 )}
               >
-                <Icon className="h-4 w-4" />
-                <span>{tab.label}</span>
+                {tab.label}
               </Link>
             );
           })}
@@ -101,4 +73,3 @@ export default function PlaygroundLayout({
     </div>
   );
 }
-

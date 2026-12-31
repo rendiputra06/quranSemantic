@@ -17,6 +17,7 @@ import {
   Microscope,
   Scale,
   ShieldCheck,
+  UserCircle,
   X,
 } from "lucide-react";
 import { BrandLogo } from "@/components/layout/BrandLogo";
@@ -413,6 +414,14 @@ export function PublicNavbar() {
               <LayoutDashboard className="h-4 w-4" />
               Dashboard Admin
             </Link>
+          ) : user ? (
+            <Link
+              href="/profile"
+              className="hidden h-9 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 text-sm font-medium text-[var(--text)] transition-colors hover:bg-[var(--surface-muted)] sm:inline-flex"
+            >
+              <UserCircle className="h-4 w-4 text-[var(--primary)]" />
+              Profil
+            </Link>
           ) : (
             <Link
               href="/login"
@@ -527,6 +536,14 @@ export function PublicNavbar() {
               >
                 <LayoutDashboard className="h-4 w-4" />
                 Dashboard Admin
+              </Link>
+            ) : user ? (
+              <Link
+                href="/profile"
+                className="flex items-center gap-2 rounded-xl border border-[var(--border)] px-3 py-2.5 text-sm font-medium text-[var(--text)]"
+              >
+                <UserCircle className="h-4 w-4 text-[var(--primary)]" />
+                Profil
               </Link>
             ) : (
               <Link

@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { LandingPageClient } from "@/components/landing/LandingPageClient";
 
 export const metadata: Metadata = {
-  title: "QuranSemantic — Word Embedding & Multi-View Embedding Al-Quran",
+  title: "QuranSemantic | Word Embedding & Multi-View Al-Quran",
   description:
-    "Pelajari konsep, rumus matematis, dan simulasi interaktif Word2Vec, FastText, GloVe, serta Multi-View Embedding pada korpus Al-Quran.",
+    "Penjelasan matematis dan simulasi interaktif Word2Vec, FastText, GloVe, dan Multi-View Embedding pada 6.236 ayat Al-Quran.",
 };
 
 export default function LandingPage() {

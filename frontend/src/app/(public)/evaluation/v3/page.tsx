@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { EvaluationV3V4Client } from "@/components/evaluation/EvaluationV3V4Client";
 
 export const metadata: Metadata = {
-  title: "Evaluasi Pencarian V3 (Terpadu) — QuranSemantic",
+  title: "Evaluasi V3 (Terpadu) | QuranSemantic",
   description:
-    "Evaluasi terpadu live + integrasi aturan baseline terverifikasi secara transparan dengan dukungan import CSV.",
+    "Evaluasi live dengan integrasi aturan baseline per kombinasi topik dan threshold.",
 };
 
 export default function EvaluationV3Page() {

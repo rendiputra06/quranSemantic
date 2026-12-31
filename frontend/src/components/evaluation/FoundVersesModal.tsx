@@ -101,7 +101,7 @@ export function FoundVersesModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={`Detail Ayat — ${result.label}`}
+      title={`Detail ayat: ${result.label}`}
       description={`TP: ${result.true_positive} · FP: ${result.false_positive} · FN: ${result.false_negative} (Halaman ${page} dari ${totalPages})`}
       maxWidthClass="max-w-3xl"
     >

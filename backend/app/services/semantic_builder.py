@@ -7,6 +7,8 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 
+from typing import Any
+
 import numpy as np
 from scipy import sparse
 from scipy.sparse.linalg import svds
@@ -15,19 +17,28 @@ from sqlalchemy import select
 from app.core.config import DATA_DIR
 from app.core.database import SessionLocal
 from app.models.quran import Verse
+from app.repositories import stopword_repo
 from app.services import semantic_registry as sem_reg
 from app.services.text_preprocessing import tokenize_id, word_and_subword_features
 
 DIM = 128
 VALID_TARGETS = ("all", "word2vec", "fasttext", "glove")
-VALID_SOURCES = ("auto", "pretrained", "corpus")
+VALID_SOURCES = ("auto", "pretrained", "controlled", "corpus")
 PRETRAINED_DIR: Path = DATA_DIR / "pretrained"
+CONTROLLED_DIR: Path = DATA_DIR / "controlled"
+TRAINING_CORPUS_DIR: Path = DATA_DIR / "training_corpus"
 ProgressCallback = Callable[[str, int], None]
 
 _PRETRAINED_SUBDIRS: dict[str, tuple[str, tuple[str, ...]]] = {
     "word2vec": ("idwiki_word2vec", ("idwiki_word2vec_200_new_lower.vec", "idwiki_word2vec_200_new_lower.txt")),
     "fasttext": ("fasttext", ("fasttext_model.vec", "fasttext_model.txt")),
     "glove": ("glove", ("alquran_vectors.txt", "alquran_vectors.vec")),
+}
+
+_CONTROLLED_FILES: dict[str, str] = {
+    "word2vec": "word2vec.vec",
+    "fasttext": "fasttext.vec",
+    "glove": "glove.txt",
 }
 
 _PRETRAINED_LABELS: dict[str, tuple[str, str]] = {
@@ -42,6 +53,21 @@ _PRETRAINED_LABELS: dict[str, tuple[str, str]] = {
     "glove": (
         "GloVe (Pretrained)",
         "Vektor pretrained GloVe format teks yang dimuat aman tanpa pickle (.npz).",
+    ),
+}
+
+_CONTROLLED_LABELS: dict[str, tuple[str, str]] = {
+    "word2vec": (
+        "Word2Vec (Terkontrol Neural)",
+        "Model neural Word2Vec skip-gram yang dilatih pada korpus & spesifikasi identik (Skenario B).",
+    ),
+    "fasttext": (
+        "FastText (Terkontrol Neural)",
+        "Model neural FastText sub-kata 3-5 gram yang dilatih pada korpus & spesifikasi identik (Skenario B).",
+    ),
+    "glove": (
+        "GloVe (Terkontrol Neural)",
+        "Model GloVe co-occurrence berbobot yang dilatih pada korpus & spesifikasi identik (Skenario B).",
     ),
 }
 
@@ -117,6 +143,75 @@ def find_legacy_gensim_model(model_id: str) -> Path | None:
         if candidate.is_file():
             return candidate
     return None
+
+
+def find_controlled_text_file(model_id: str) -> Path | None:
+    """Find a Scenario B controlled vector file inside `data/controlled/`."""
+    filename = _CONTROLLED_FILES.get(model_id)
+    if not filename:
+        return None
+    candidate = CONTROLLED_DIR / filename
+    return candidate if candidate.is_file() else None
+
+
+def get_controlled_manifest() -> dict[str, Any] | None:
+    manifest_path = CONTROLLED_DIR / "manifest.json"
+    if not manifest_path.is_file():
+        return None
+    try:
+        data = json.loads(manifest_path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def get_training_corpus_files() -> list[dict[str, Any]]:
+    if not TRAINING_CORPUS_DIR.is_dir():
+        return []
+    files: list[dict[str, Any]] = []
+    for path in sorted(TRAINING_CORPUS_DIR.glob("*.txt")):
+        if path.is_file() and path.name.upper() != "README.TXT":
+            files.append({"filename": path.name, "size_bytes": path.stat().st_size})
+    return files
+
+
+def get_pretrained_sources_status() -> list[dict[str, Any]]:
+    """Inspect allowlisted pretrained & controlled directories and active `.npz` sources."""
+    items: list[dict[str, Any]] = []
+    for model_id in ("word2vec", "fasttext", "glove"):
+        subdir_name = _PRETRAINED_SUBDIRS[model_id][0]
+        vec_path = find_pretrained_text_file(model_id)
+        legacy_path = find_legacy_gensim_model(model_id)
+        ctrl_path = find_controlled_text_file(model_id)
+        loaded = sem_reg.semantic_registry.get_model(model_id)
+        items.append(
+            {
+                "model_id": model_id,
+                "subdir": f"data/pretrained/{subdir_name}",
+                "text_vector_file": vec_path.name if vec_path else None,
+                "text_vector_size_bytes": vec_path.stat().st_size if vec_path else 0,
+                "text_vector_mtime": (
+                    datetime.fromtimestamp(vec_path.stat().st_mtime, tz=timezone.utc).isoformat()
+                    if vec_path
+                    else None
+                ),
+                "legacy_model_file": legacy_path.name if legacy_path else None,
+                "legacy_model_size_bytes": legacy_path.stat().st_size if legacy_path else 0,
+                "pretrained_ready": vec_path is not None,
+                "controlled_file": ctrl_path.name if ctrl_path else None,
+                "controlled_size_bytes": ctrl_path.stat().st_size if ctrl_path else 0,
+                "controlled_mtime": (
+                    datetime.fromtimestamp(ctrl_path.stat().st_mtime, tz=timezone.utc).isoformat()
+                    if ctrl_path
+                    else None
+                ),
+                "controlled_ready": ctrl_path is not None,
+                "auto_will_use": "pretrained" if vec_path is not None else "corpus_svd",
+                "active_source": loaded.source if loaded else "none",
+                "active_source_file": loaded.source_file if loaded else None,
+            }
+        )
+    return items
 
 
 def _load_text_vectors(path: Path, max_vocab: int = 150000) -> tuple[list[str], np.ndarray]:
@@ -226,13 +321,16 @@ def _build_from_pretrained_text(
     vec_path: Path,
     verse_tokens: list[list[str]],
     verse_ids: np.ndarray,
+    *,
+    source_kind: str = "pretrained",
 ) -> None:
     vocab, word_vectors = _load_text_vectors(vec_path)
     vocab_to_idx = {w: i for i, w in enumerate(vocab)}
     dim = word_vectors.shape[1]
     verse_vectors = _mean_pool_verses(verse_tokens, vocab_to_idx, word_vectors, dim)
     feature_weights = np.ones(len(vocab), dtype=np.float32)
-    name, description = _PRETRAINED_LABELS[model_id]
+    labels = _CONTROLLED_LABELS if source_kind == "controlled" else _PRETRAINED_LABELS
+    name, description = labels[model_id]
 
     _save_model(
         model_id=model_id,
@@ -245,7 +343,7 @@ def _build_from_pretrained_text(
         verse_vectors=verse_vectors,
         ngram_min=0,
         ngram_max=0,
-        source="pretrained",
+        source=source_kind,
         source_file=vec_path.name,
     )
 
@@ -453,6 +551,7 @@ def build_models(
     _emit(on_progress, "Memuat korpus ayat & Tafsir Kemenag dari SQLite...", 10)
 
     with SessionLocal() as db:
+        stopword_repo.sync_stopwords_from_db(db)
         rows = db.scalars(
             select(Verse).order_by(Verse.surah_number.asc(), Verse.verse_number.asc())
         ).all()
@@ -463,14 +562,23 @@ def build_models(
     verse_ids = np.array([r.id for r in rows], dtype=np.int32)
     verse_tokens = [tokenize_id(r.translation_id) for r in rows]
 
-    # Decide which models use pretrained text vectors vs corpus SVD
-    pretrained_paths: dict[str, Path] = {}
+    # Decide which models use pretrained/controlled text vectors vs corpus SVD
+    text_sources: dict[str, tuple[Path, str]] = {}
     corpus_targets: list[str] = []
     for model_id in targets:
+        if source == "controlled":
+            ctrl_path = find_controlled_text_file(model_id)
+            if ctrl_path is None:
+                raise FileNotFoundError(
+                    f"Berkas Skenario B untuk '{model_id}' tidak ditemukan di data/controlled/. "
+                    f"Jalankan ./backend/scripts/train_controlled_models_docker.sh terlebih dahulu."
+                )
+            text_sources[model_id] = (ctrl_path, "controlled")
+            continue
         if source in ("auto", "pretrained"):
             vec_path = find_pretrained_text_file(model_id)
             if vec_path is not None:
-                pretrained_paths[model_id] = vec_path
+                text_sources[model_id] = (vec_path, "pretrained")
                 continue
             if source == "pretrained":
                 legacy = find_legacy_gensim_model(model_id)
@@ -506,14 +614,18 @@ def build_models(
     base_pct = 25
 
     for idx, model_id in enumerate(targets):
-        vec_path = pretrained_paths.get(model_id)
-        if vec_path is not None:
+        entry = text_sources.get(model_id)
+        if entry is not None:
+            vec_path, kind = entry
+            label_kind = "terkontrol neural" if kind == "controlled" else "pretrained"
             _emit(
                 on_progress,
-                f"Mengonversi vektor pretrained {model_id} ({vec_path.name}) ke .npz...",
+                f"Mengonversi vektor {label_kind} {model_id} ({vec_path.name}) ke .npz...",
                 base_pct + idx * step_span,
             )
-            _build_from_pretrained_text(model_id, vec_path, verse_tokens, verse_ids)
+            _build_from_pretrained_text(
+                model_id, vec_path, verse_tokens, verse_ids, source_kind=kind
+            )
         else:
             _emit(
                 on_progress,

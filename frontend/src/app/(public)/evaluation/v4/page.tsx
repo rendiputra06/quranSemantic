@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { EvaluationV5Client } from "@/components/evaluation/EvaluationV5Client";
 
 export const metadata: Metadata = {
-  title: "Laboratorium Batch Evaluasi (V4) — QuranSemantic",
+  title: "Evaluasi V4 (Batch) | QuranSemantic",
   description:
-    "Eksperimen batch Multi-View multi-threshold hingga 10 kombinasi sekaligus dengan progres real-time, grafik tren, dan ekspor CSV/JSON.",
+    "Uji hingga 10 set threshold Word2Vec, FastText, dan GloVe secara berurutan dengan grafik tren dan ekspor CSV/JSON.",
 };
 
 export default function EvaluationV4Page() {

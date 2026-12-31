@@ -200,7 +200,7 @@ def test_models_background_rebuild_and_conflict(
 ) -> None:
     gate = threading.Event()
 
-    def fake_build_models(target: str = "all", on_progress=None):
+    def fake_build_models(target: str = "all", source: str = "auto", on_progress=None):
         if on_progress:
             on_progress("Simulasi training...", 50)
         gate.wait(timeout=2.0)

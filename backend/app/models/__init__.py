@@ -10,6 +10,7 @@ from app.models.evaluation import (
 from app.models.quran import Surah, Verse
 from app.models.search_log import SearchLog
 from app.models.search_setting import SearchSetting
+from app.models.stopword_config import StopwordConfig
 from app.models.user import User
 
 __all__ = [
@@ -18,6 +19,7 @@ __all__ = [
     "Verse",
     "SearchLog",
     "SearchSetting",
+    "StopwordConfig",
     "AuditLog",
     "EvaluationQuery",
     "EvaluationRelevantVerse",

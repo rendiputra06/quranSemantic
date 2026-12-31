@@ -10,7 +10,11 @@ from app.core.rate_limit import get_client_ip
 from app.models.user import User
 from app.repositories import user_repo
 from app.schemas.admin import (
+    AdminAnalyticsResponse,
+    AdminEvalDatasetOverview,
     AuditLogPage,
+    BenchmarkReportResponse,
+    BenchmarkRunAllRequest,
     CreateUserRequest,
     DashboardStats,
     ModelBuildJobStatus,
@@ -18,14 +22,18 @@ from app.schemas.admin import (
     ModelsOverviewResponse,
     SearchSettingsOut,
     SearchSettingsUpdateRequest,
+    StopwordsConfigOut,
+    StopwordsUpdateRequest,
     TestBenchRequest,
     TestBenchResponse,
+    TokenizePreviewRequest,
+    TokenizePreviewResponse,
     UpdateUserRequest,
 )
 from app.schemas.auth import UserPublic
 from app.schemas.common import ApiResponse
 from app.schemas.search import SemanticModelInfo
-from app.services import admin_service
+from app.services import admin_research_service, admin_service
 
 # Enforce admin RBAC centrally across EVERY route in this router
 router = APIRouter(
@@ -196,7 +204,11 @@ def rebuild_semantic_models(
     db: Session = Depends(get_db),
 ) -> ApiResponse[ModelBuildJobStatus]:
     job = admin_service.start_models_rebuild(
-        db, payload.target, actor=actor, client_ip=get_client_ip(request)
+        db,
+        payload.target,
+        source=payload.source,
+        actor=actor,
+        client_ip=get_client_ip(request),
     )
     return ApiResponse(data=job, message="Proses rebuild model dimulai di latar belakang.")
 
@@ -218,4 +230,115 @@ def run_models_test_bench(
     db: Session = Depends(get_db),
 ) -> ApiResponse[TestBenchResponse]:
     return ApiResponse(data=admin_service.run_test_bench(db, payload.query))
+
+
+@router.get(
+    "/evaluation/dataset",
+    response_model=ApiResponse[AdminEvalDatasetOverview],
+)
+def get_evaluation_dataset(
+    db: Session = Depends(get_db),
+) -> ApiResponse[AdminEvalDatasetOverview]:
+    return ApiResponse(data=admin_research_service.get_evaluation_dataset_overview(db))
+
+
+@router.get(
+    "/evaluation/benchmark-report",
+    response_model=ApiResponse[BenchmarkReportResponse],
+)
+def get_benchmark_report(
+    db: Session = Depends(get_db),
+) -> ApiResponse[BenchmarkReportResponse]:
+    return ApiResponse(data=admin_research_service.get_benchmark_report(db))
+
+
+@router.post(
+    "/evaluation/benchmark-run-all",
+    response_model=ApiResponse[BenchmarkReportResponse],
+    dependencies=[Depends(verify_csrf)],
+)
+def run_benchmark_all_queries(
+    payload: BenchmarkRunAllRequest,
+    request: Request,
+    actor: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> ApiResponse[BenchmarkReportResponse]:
+    report = admin_research_service.run_benchmark_all_queries(
+        db, payload, actor=actor, client_ip=get_client_ip(request)
+    )
+    return ApiResponse(
+        data=report,
+        message="Benchmark seluruh query evaluasi selesai dijalankan.",
+    )
+
+
+@router.get(
+    "/analytics",
+    response_model=ApiResponse[AdminAnalyticsResponse],
+)
+def get_search_analytics(
+    db: Session = Depends(get_db),
+) -> ApiResponse[AdminAnalyticsResponse]:
+    return ApiResponse(data=admin_research_service.get_search_analytics(db))
+
+
+@router.get(
+    "/stopwords",
+    response_model=ApiResponse[StopwordsConfigOut],
+)
+def get_stopwords(
+    db: Session = Depends(get_db),
+) -> ApiResponse[StopwordsConfigOut]:
+    return ApiResponse(data=admin_research_service.get_stopwords_config(db))
+
+
+@router.put(
+    "/stopwords",
+    response_model=ApiResponse[StopwordsConfigOut],
+    dependencies=[Depends(verify_csrf)],
+)
+def update_stopwords(
+    payload: StopwordsUpdateRequest,
+    request: Request,
+    actor: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> ApiResponse[StopwordsConfigOut]:
+    data = admin_research_service.update_stopwords_config(
+        db, payload, actor=actor, client_ip=get_client_ip(request)
+    )
+    return ApiResponse(
+        data=data,
+        message="Daftar stopword berhasil disimpan dan langsung aktif.",
+    )
+
+
+@router.post(
+    "/stopwords/reset",
+    response_model=ApiResponse[StopwordsConfigOut],
+    dependencies=[Depends(verify_csrf)],
+)
+def reset_stopwords(
+    request: Request,
+    actor: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> ApiResponse[StopwordsConfigOut]:
+    data = admin_research_service.reset_stopwords_config(
+        db, actor=actor, client_ip=get_client_ip(request)
+    )
+    return ApiResponse(
+        data=data,
+        message="Daftar stopword dikembalikan ke default.",
+    )
+
+
+@router.post(
+    "/stopwords/preview",
+    response_model=ApiResponse[TokenizePreviewResponse],
+    dependencies=[Depends(verify_csrf)],
+)
+def preview_stopwords_tokenization(
+    payload: TokenizePreviewRequest,
+    db: Session = Depends(get_db),
+) -> ApiResponse[TokenizePreviewResponse]:
+    return ApiResponse(data=admin_research_service.preview_tokenization(db, payload))
 

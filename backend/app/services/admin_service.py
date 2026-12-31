@@ -8,25 +8,29 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.security import hash_password
+from app.models.stopword_config import StopwordConfig
 from app.models.user import User
 from app.repositories import audit_repo, quran_repo, settings_repo, user_repo
 from app.schemas.admin import (
     AuditLogItem,
     AuditLogPage,
+    ControlledManifestOut,
     CreateUserRequest,
     DashboardStats,
     ModelBuildJobStatus,
     ModelsOverviewResponse,
+    PretrainedSourceInfo,
     RecentSearchItem,
     SearchSettingsOut,
     SearchSettingsUpdateRequest,
     TestBenchEngineResult,
     TestBenchResponse,
     TestBenchTopHit,
+    TrainingCorpusFileInfo,
     UpdateUserRequest,
 )
 from app.schemas.search import SemanticModelInfo
-from app.services import semantic_search_service
+from app.services import semantic_builder, semantic_search_service
 from app.services.model_job_service import model_build_manager
 from app.services.semantic_registry import BASE_MODEL_IDS, MODEL_DEFAULTS, semantic_registry
 
@@ -264,9 +268,31 @@ def reset_search_settings(
 
 
 def get_models_overview(db: Session) -> ModelsOverviewResponse:
+    manifest_raw = semantic_builder.get_controlled_manifest()
+    controlled_manifest = (
+        ControlledManifestOut(**manifest_raw) if manifest_raw else None
+    )
+    stopwords_updated_at = None
+    try:
+        sw_row = db.get(StopwordConfig, 1)
+        if sw_row is not None:
+            stopwords_updated_at = sw_row.updated_at
+    except Exception:
+        stopwords_updated_at = None
+
     return ModelsOverviewResponse(
         semantic_models=semantic_search_service.get_available_models(),
         build_job=ModelBuildJobStatus(**model_build_manager.get_status()),
+        pretrained_sources=[
+            PretrainedSourceInfo(**item)
+            for item in semantic_builder.get_pretrained_sources_status()
+        ],
+        controlled_manifest=controlled_manifest,
+        training_corpus_files=[
+            TrainingCorpusFileInfo(**item)
+            for item in semantic_builder.get_training_corpus_files()
+        ],
+        stopwords_updated_at=stopwords_updated_at,
     )
 
 
@@ -274,11 +300,13 @@ def start_models_rebuild(
     db: Session,
     target: str,
     *,
+    source: str = "auto",
     actor: User,
     client_ip: str,
 ) -> ModelBuildJobStatus:
     job = model_build_manager.start_rebuild(
         target,
+        source=source,
         actor_id=actor.id,
         actor_username=actor.username,
         client_ip=client_ip,
@@ -290,7 +318,7 @@ def start_models_rebuild(
         actor_username=actor.username,
         target_type="semantic_models",
         target_id=target,
-        details={"target": target},
+        details={"target": target, "source": source},
         ip_address=client_ip,
     )
     return ModelBuildJobStatus(**job)
@@ -312,11 +340,15 @@ def run_test_bench(db: Session, query: str) -> TestBenchResponse:
         "glove": cfg.threshold_glove,
     }
     raw_maps: dict[str, dict[int, float]] = {}
+    matched_by_model: dict[str, list[str]] = {}
+    oov_by_model: dict[str, list[str]] = {}
     for mid in BASE_MODEL_IDS:
         t1 = time.perf_counter()
         thres = thresholds[mid]
         try:
-            vids, scores, _, _ = semantic_registry.score_query(mid, query)
+            vids, scores, matched, oov = semantic_registry.score_query(mid, query)
+            matched_by_model[mid] = matched
+            oov_by_model[mid] = oov
             smap = {int(v): float(s) for v, s in zip(vids.tolist(), scores.tolist()) if s > 0.0}
             raw_maps[mid] = smap
             hits_ranked = sorted(
@@ -333,6 +365,8 @@ def run_test_bench(db: Session, query: str) -> TestBenchResponse:
                     total_hits=len(hits_ranked),
                     duration_ms=round((time.perf_counter() - t1) * 1000, 2),
                     threshold_used=thres,
+                    matched_tokens=matched,
+                    oov_tokens=oov,
                     top_hits=[
                         TestBenchTopHit(
                             ref=f"QS. {top_meta[vid]['surah_number']}:{top_meta[vid]['verse_number']}",
@@ -363,6 +397,21 @@ def run_test_bench(db: Session, query: str) -> TestBenchResponse:
     t2 = time.perf_counter()
     mv_thres = cfg.threshold_multiview
     if len(raw_maps) == 3:
+        mv_matched: list[str] = []
+        seen_matched: set[str] = set()
+        for mid in BASE_MODEL_IDS:
+            for tok in matched_by_model.get(mid, []):
+                if tok not in seen_matched:
+                    seen_matched.add(tok)
+                    mv_matched.append(tok)
+        mv_oov: list[str] = []
+        seen_oov: set[str] = set()
+        for mid in BASE_MODEL_IDS:
+            for tok in oov_by_model.get(mid, []):
+                if tok not in seen_matched and tok not in seen_oov:
+                    seen_oov.add(tok)
+                    mv_oov.append(tok)
+
         all_vids: set[int] = set()
         for smap in raw_maps.values():
             all_vids.update(smap.keys())
@@ -387,6 +436,8 @@ def run_test_bench(db: Session, query: str) -> TestBenchResponse:
                 total_hits=len(combined),
                 duration_ms=round((time.perf_counter() - t2) * 1000, 2),
                 threshold_used=mv_thres,
+                matched_tokens=mv_matched,
+                oov_tokens=mv_oov,
                 top_hits=[
                     TestBenchTopHit(
                         ref=f"QS. {top_meta[vid]['surah_number']}:{top_meta[vid]['verse_number']}",

@@ -48,7 +48,7 @@ export function MetricsBarChartSvg({ data }: { data: BarChartDatum[] }) {
           F1-Score
         </span>
       </div>
-      <div className="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--bg)]/50 p-3">
+      <div className="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3">
         <svg
           viewBox={`0 0 ${width} ${height}`}
           className="h-64 w-full min-w-[520px]"
@@ -196,7 +196,7 @@ export function MetricsTrendChartSvg({
           </span>
         ))}
       </div>
-      <div className="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--bg)]/50 p-3">
+      <div className="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3">
         <svg
           viewBox={`0 0 ${width} ${height}`}
           className="h-56 w-full min-w-[480px]"
@@ -250,7 +250,7 @@ export function MetricsTrendChartSvg({
                   r={4}
                   fill={s.color}
                 >
-                  <title>{`${p.label} — ${s.label}: ${p[s.key].toFixed(4)}`}</title>
+                  <title>{`${p.label} · ${s.label}: ${p[s.key].toFixed(4)}`}</title>
                 </circle>
               ))}
             </g>

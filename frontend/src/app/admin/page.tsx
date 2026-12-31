@@ -2,35 +2,25 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowRight,
-  BookOpen,
-  Brain,
-  Database,
-  RefreshCw,
-  Search,
-  ShieldAlert,
-  Users,
-} from "lucide-react";
-import { StatCard } from "@/components/admin/StatCard";
+import { ArrowRight, RefreshCw } from "lucide-react";
 import { Alert } from "@/components/ui/Alert";
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { Card, CardContent, CardHeader } from "@/components/ui/Card";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
 import { apiFetch, ApiError } from "@/lib/api";
 import type { DashboardStats, SemanticModelInfo } from "@/lib/types/api";
-import { formatDateTime, formatNumber } from "@/lib/utils";
+import { cn, formatDateTime, formatNumber } from "@/lib/utils";
 
-function actionBadgeVariant(
-  action: string
-): "emerald" | "red" | "amber" | "slate" {
-  if (action.includes("failed")) return "red";
-  if (action.includes("deleted")) return "amber";
-  if (action.includes("success") || action.includes("rebuild") || action.includes("created"))
-    return "emerald";
-  return "slate";
+function actionColorClass(action: string): string {
+  if (action.includes("failed")) return "text-red-600 dark:text-red-400";
+  if (action.includes("deleted")) return "text-amber-700 dark:text-amber-400";
+  if (
+    action.includes("success") ||
+    action.includes("rebuild") ||
+    action.includes("created")
+  )
+    return "text-emerald-700 dark:text-emerald-400";
+  return "text-[var(--text-muted)]";
 }
 
 export default function AdminDashboardPage() {
@@ -50,7 +40,7 @@ export default function AdminDashboardPage() {
       setError(
         err instanceof ApiError
           ? err.message
-          : "Gagal memuat statistik dashboard."
+          : "Gagal memuat statistik ringkasan."
       );
     } finally {
       setLoading(false);
@@ -67,7 +57,7 @@ export default function AdminDashboardPage() {
       await apiFetch<SemanticModelInfo[]>("/admin/semantic/reload", {
         method: "POST",
       });
-      toast("Model semantik (.npz) berhasil dimuat ulang.", "success");
+      toast("Model semantik dimuat ulang dari disk.", "success");
       await loadDashboard();
     } catch (err) {
       toast(
@@ -84,16 +74,11 @@ export default function AdminDashboardPage() {
   if (loading) {
     return (
       <div className="space-y-6">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Skeleton className="h-28" />
-          <Skeleton className="h-28" />
-          <Skeleton className="h-28" />
-          <Skeleton className="h-28" />
-        </div>
-        <Skeleton className="h-32" />
+        <Skeleton className="h-24 w-full rounded-xl" />
+        <Skeleton className="h-32 w-full rounded-xl" />
         <div className="grid gap-6 lg:grid-cols-2">
-          <Skeleton className="h-72" />
-          <Skeleton className="h-72" />
+          <Skeleton className="h-72 rounded-xl" />
+          <Skeleton className="h-72 rounded-xl" />
         </div>
       </div>
     );
@@ -101,7 +86,7 @@ export default function AdminDashboardPage() {
 
   if (error || !stats) {
     return (
-      <Alert variant="error" title="Gagal memuat dashboard">
+      <Alert variant="error" title="Gagal memuat ringkasan">
         {error || "Data tidak tersedia."}
       </Alert>
     );
@@ -109,51 +94,50 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* KPI Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          label="Total Surah"
-          value={formatNumber(stats.surah_count)}
-          hint="Data lengkap Al-Quran"
-          icon={BookOpen}
-          tone="emerald"
-        />
-        <StatCard
-          label="Total Ayat"
-          value={formatNumber(stats.verse_count)}
-          hint="Beserta terjemahan & tafsir"
-          icon={Database}
-          tone="teal"
-        />
-        <StatCard
-          label="Total Pengguna"
-          value={formatNumber(stats.user_count)}
-          hint={`${formatNumber(stats.active_user_count)} akun aktif`}
-          icon={Users}
-          tone="slate"
-        />
-        <StatCard
-          label="Total Pencarian"
-          value={formatNumber(stats.total_searches)}
-          hint="Tercatat tanpa menyimpan IP mentah"
-          icon={Search}
-          tone="amber"
-        />
+      {/* Divided KPI strip */}
+      <div className="grid grid-cols-2 divide-y divide-[var(--border)] rounded-xl border border-[var(--border)] bg-[var(--surface)] lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+        <div className="p-4 sm:p-5">
+          <p className="text-xs text-[var(--text-muted)]">Surah</p>
+          <p className="mt-1 font-mono text-2xl font-bold text-[var(--text)]">
+            {formatNumber(stats.surah_count)}
+          </p>
+        </div>
+        <div className="p-4 sm:p-5">
+          <p className="text-xs text-[var(--text-muted)]">Ayat</p>
+          <p className="mt-1 font-mono text-2xl font-bold text-[var(--text)]">
+            {formatNumber(stats.verse_count)}
+          </p>
+          <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+            Terjemahan &amp; tafsir
+          </p>
+        </div>
+        <div className="p-4 sm:p-5">
+          <p className="text-xs text-[var(--text-muted)]">Pengguna</p>
+          <p className="mt-1 font-mono text-2xl font-bold text-[var(--text)]">
+            {formatNumber(stats.user_count)}
+          </p>
+          <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+            {formatNumber(stats.active_user_count)} aktif
+          </p>
+        </div>
+        <div className="p-4 sm:p-5">
+          <p className="text-xs text-[var(--text-muted)]">Total pencarian</p>
+          <p className="mt-1 font-mono text-2xl font-bold text-[var(--primary)]">
+            {formatNumber(stats.total_searches)}
+          </p>
+        </div>
       </div>
 
-      {/* Zero-Pickle Semantic Models Status */}
-      <Card>
-        <CardHeader className="flex-wrap">
-          <div className="flex items-center gap-2">
-            <Brain className="h-4 w-4 text-[var(--primary)]" />
-            <div>
-              <h2 className="text-sm font-semibold text-[var(--text)]">
-                Status Model Semantik (`.npz` Zero-Pickle)
-              </h2>
-              <p className="text-xs text-[var(--text-muted)]">
-                Dimuat read-only dengan <code>allow_pickle=False</code>
-              </p>
-            </div>
+      {/* Semantic models strip */}
+      <section className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-5 py-3.5">
+          <div>
+            <h2 className="text-sm font-semibold text-[var(--text)]">
+              Model semantik
+            </h2>
+            <p className="text-xs text-[var(--text-muted)]">
+              Status indeks vektor .npz aktif di memori server.
+            </p>
           </div>
           <Button
             type="button"
@@ -163,56 +147,55 @@ export default function AdminDashboardPage() {
             onClick={handleReloadSemanticModels}
           >
             <RefreshCw
-              className={reloadingModels ? "h-4 w-4 animate-spin" : "h-4 w-4"}
+              className={reloadingModels ? "h-3.5 w-3.5 animate-spin" : "h-3.5 w-3.5"}
             />
-            {reloadingModels ? "Memuat ulang..." : "Muat Ulang Model"}
+            {reloadingModels ? "Memuat ulang..." : "Muat ulang"}
           </Button>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {(stats.semantic_models || []).map((m) => (
-              <div
-                key={m.id}
-                className="rounded-xl border border-[var(--border)] bg-[var(--bg)]/60 p-3.5"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-[var(--text)]">
-                    {m.name}
-                  </span>
-                  <Badge variant={m.ready ? "emerald" : "red"}>
-                    {m.ready ? "Siap" : "Offline"}
-                  </Badge>
-                </div>
-                <p className="mt-2 text-[11px] text-[var(--text-muted)]">
-                  {m.ready
-                    ? `${m.dimension}d · ${formatNumber(m.vocab_size)} fitur · ${formatNumber(m.verse_count)} ayat`
-                    : "Jalankan build_semantic_vectors.py"}
-                </p>
+        </div>
+        <div className="grid divide-y divide-[var(--border)] sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+          {(stats.semantic_models || []).map((m) => (
+            <div key={m.id} className="space-y-1 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2 text-xs font-semibold text-[var(--text)]">
+                  <span
+                    className={
+                      m.ready
+                        ? "h-2 w-2 rounded-full bg-emerald-500"
+                        : "h-2 w-2 rounded-full bg-red-500"
+                    }
+                  />
+                  {m.name}
+                </span>
+                <span className="font-mono text-[11px] font-semibold text-[var(--primary)]">
+                  {m.ready ? `${m.dimension}D` : "offline"}
+                </span>
               </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
+              <p className="font-mono text-[11px] text-[var(--text-muted)]">
+                {m.ready
+                  ? `${formatNumber(m.vocab_size)} token · ${formatNumber(m.verse_count)} ayat`
+                  : "Jalankan build_semantic_vectors.py"}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
 
       {/* Two Column Activity */}
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <Search className="h-4 w-4 text-[var(--primary)]" />
-              <h2 className="text-sm font-semibold text-[var(--text)]">
-                Pencarian Terbaru
-              </h2>
-            </div>
-          </CardHeader>
+        <section className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+          <div className="border-b border-[var(--border)] px-5 py-3.5">
+            <h2 className="text-sm font-semibold text-[var(--text)]">
+              Pencarian terbaru
+            </h2>
+          </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-[var(--border)] bg-[var(--surface-muted)]/60 text-xs text-[var(--text-muted)]">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-muted)]">
                 <tr>
-                  <th className="px-4 py-2.5 font-medium">Kata Kunci</th>
-                  <th className="px-4 py-2.5 font-medium">Mode</th>
-                  <th className="px-4 py-2.5 text-right font-medium">Hasil</th>
-                  <th className="px-4 py-2.5 text-right font-medium">Waktu</th>
+                  <th className="px-4 py-2.5 font-semibold">Kata kunci</th>
+                  <th className="px-4 py-2.5 font-semibold">Mode</th>
+                  <th className="px-4 py-2.5 text-right font-semibold">Hasil</th>
+                  <th className="px-4 py-2.5 text-right font-semibold">Waktu</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border)]">
@@ -220,7 +203,7 @@ export default function AdminDashboardPage() {
                   <tr>
                     <td
                       colSpan={4}
-                      className="px-4 py-8 text-center text-xs text-[var(--text-muted)]"
+                      className="px-4 py-8 text-center text-[var(--text-muted)]"
                     >
                       Belum ada riwayat pencarian.
                     </td>
@@ -231,13 +214,13 @@ export default function AdminDashboardPage() {
                       <td className="max-w-[180px] truncate px-4 py-2.5 font-medium text-[var(--text)]">
                         {item.query}
                       </td>
-                      <td className="px-4 py-2.5">
-                        <Badge variant="slate">{item.mode}</Badge>
+                      <td className="px-4 py-2.5 font-mono text-[11px] text-[var(--text-muted)]">
+                        {item.mode}
                       </td>
-                      <td className="px-4 py-2.5 text-right text-xs text-[var(--text-muted)]">
+                      <td className="px-4 py-2.5 text-right font-mono text-[var(--text-muted)]">
                         {formatNumber(item.result_count)}
                       </td>
-                      <td className="px-4 py-2.5 text-right text-xs text-[var(--text-muted)]">
+                      <td className="px-4 py-2.5 text-right font-mono text-[var(--text-muted)]">
                         {item.duration_ms.toFixed(1)} ms
                       </td>
                     </tr>
@@ -246,46 +229,48 @@ export default function AdminDashboardPage() {
               </tbody>
             </table>
           </div>
-        </Card>
+        </section>
 
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <ShieldAlert className="h-4 w-4 text-[var(--primary)]" />
-              <h2 className="text-sm font-semibold text-[var(--text)]">
-                Aktivitas Keamanan Terbaru
-              </h2>
-            </div>
+        <section className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+          <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-3.5">
+            <h2 className="text-sm font-semibold text-[var(--text)]">
+              Audit terbaru
+            </h2>
             <Link
               href="/admin/audit"
               className="inline-flex items-center gap-1 text-xs font-medium text-[var(--primary)] hover:underline"
             >
-              Lihat semua
+              Semua
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
-          </CardHeader>
+          </div>
           <div className="divide-y divide-[var(--border)]">
             {stats.recent_audit_logs.length === 0 ? (
               <p className="px-5 py-8 text-center text-xs text-[var(--text-muted)]">
-                Belum ada catatan audit keamanan.
+                Belum ada catatan audit.
               </p>
             ) : (
               stats.recent_audit_logs.map((log) => (
                 <div
                   key={log.id}
-                  className="flex items-center justify-between gap-3 px-5 py-3 text-sm"
+                  className="flex items-baseline justify-between gap-3 px-5 py-3 text-xs"
                 >
                   <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant={actionBadgeVariant(log.action)}>
+                    <p className="flex flex-wrap items-baseline gap-2">
+                      <span
+                        className={cn(
+                          "font-mono text-[11px] font-semibold",
+                          actionColorClass(log.action)
+                        )}
+                      >
                         {log.action}
-                      </Badge>
-                      <span className="truncate text-xs font-medium text-[var(--text)]">
+                      </span>
+                      <span className="truncate font-medium text-[var(--text)]">
                         {log.actor_username}
                       </span>
-                    </div>
-                    <p className="mt-1 text-xs text-[var(--text-muted)]">
-                      IP: {log.ip_address || "-"}
+                    </p>
+                    <p className="mt-0.5 font-mono text-[10px] text-[var(--text-muted)]">
+                      {log.ip_address || "-"}
                     </p>
                   </div>
                   <span className="shrink-0 text-[11px] text-[var(--text-muted)]">
@@ -295,9 +280,8 @@ export default function AdminDashboardPage() {
               ))
             )}
           </div>
-        </Card>
+        </section>
       </div>
     </div>
   );
 }
-

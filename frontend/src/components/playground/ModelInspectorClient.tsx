@@ -6,8 +6,6 @@ import {
   BookOpen,
   Download,
   Expand,
-  Info,
-  Scale,
   Search,
 } from "lucide-react";
 import { VectorGridModal } from "@/components/playground/VectorGridModal";
@@ -252,16 +250,12 @@ export function ModelInspectorClient() {
       {/* Header */}
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
-          <div className="mb-1.5 inline-flex items-center gap-1.5 rounded-full bg-[var(--primary-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--primary)]">
-            <Scale className="h-3.5 w-3.5" />
-            Perbandingan Representasi Vektor
-          </div>
           <h1 className="text-2xl font-bold tracking-tight text-[var(--text)]">
             Model Inspector
           </h1>
           <p className="mt-1 text-sm text-[var(--text-muted)]">
-            Bandingkan vektor kata, statistik distribusi dimensi, tetangga semantik,
-            dan heatmap antara dua model embedding secara berdampingan.
+            Bandingkan vektor kata, distribusi dimensi, tetangga semantik, dan
+            heatmap dua model berdampingan.
           </p>
         </div>
 
@@ -439,98 +433,75 @@ export function ModelInspectorClient() {
 
       {result && (
         <div className={cn("space-y-6", loading && "opacity-60 transition-opacity")}>
-          {/* Comparison Summary KPIs */}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Card>
-              <CardContent className="pt-4 pb-4">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-                  Jaccard Kata Serupa
-                </p>
-                <p className="mt-1 font-mono text-2xl font-bold text-[var(--primary)]">
-                  {result.comparison.neighbor_jaccard.toFixed(4)}
-                </p>
-                <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                  {result.comparison.neighbor_overlap_count} /{" "}
-                  {result.comparison.neighbor_union_count} kata irisan
-                </p>
-              </CardContent>
-            </Card>
+          {/* Flat divided KPI strip */}
+          <div className="grid grid-cols-2 divide-y divide-[var(--border)] rounded-xl border border-[var(--border)] bg-[var(--surface)] lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+            <div className="p-4">
+              <p className="text-[11px] text-[var(--text-muted)]">
+                Jaccard kata serupa
+              </p>
+              <p className="mt-1 font-mono text-xl font-bold text-[var(--primary)]">
+                {result.comparison.neighbor_jaccard.toFixed(4)}
+              </p>
+              <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                {result.comparison.neighbor_overlap_count} /{" "}
+                {result.comparison.neighbor_union_count} irisan
+              </p>
+            </div>
 
-            <Card>
-              <CardContent className="pt-4 pb-4">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-                  Jaccard Ayat Terdekat
-                </p>
-                <p className="mt-1 font-mono text-2xl font-bold text-teal-600 dark:text-teal-400">
-                  {result.comparison.verse_jaccard.toFixed(4)}
-                </p>
-                <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                  {result.comparison.shared_verse_refs.length} ayat irisan (Top 5)
-                </p>
-              </CardContent>
-            </Card>
+            <div className="p-4">
+              <p className="text-[11px] text-[var(--text-muted)]">
+                Jaccard ayat terdekat
+              </p>
+              <p className="mt-1 font-mono text-xl font-bold text-teal-600 dark:text-teal-400">
+                {result.comparison.verse_jaccard.toFixed(4)}
+              </p>
+              <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                {result.comparison.shared_verse_refs.length} irisan (Top 5)
+              </p>
+            </div>
 
-            <Card>
-              <CardContent className="pt-4 pb-4">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-                  Dimensi Vektor
-                </p>
-                <p className="mt-1 font-mono text-2xl font-bold text-[var(--text)]">
-                  {result.comparison.dimension_left}D{" "}
-                  <span className="text-sm font-normal text-[var(--text-muted)]">
-                    vs
-                  </span>{" "}
-                  {result.comparison.dimension_right}D
-                </p>
-                <div className="mt-1">
-                  <Badge
-                    variant={
-                      result.comparison.same_dimension ? "emerald" : "slate"
-                    }
-                  >
-                    {result.comparison.same_dimension
-                      ? "Dimensi Sama"
-                      : "Dimensi Berbeda"}
-                  </Badge>
-                </div>
-              </CardContent>
-            </Card>
+            <div className="p-4">
+              <p className="text-[11px] text-[var(--text-muted)]">
+                Dimensi vektor
+              </p>
+              <p className="mt-1 font-mono text-xl font-bold text-[var(--text)]">
+                {result.comparison.dimension_left}D{" "}
+                <span className="text-sm font-normal text-[var(--text-muted)]">
+                  vs
+                </span>{" "}
+                {result.comparison.dimension_right}D
+              </p>
+              <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                {result.comparison.same_dimension
+                  ? "Dimensi sama"
+                  : "Dimensi berbeda"}
+              </p>
+            </div>
 
-            <Card>
-              <CardContent className="pt-4 pb-4">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-                  Waktu Inspeksi
-                </p>
-                <p className="mt-1 font-mono text-2xl font-bold text-[var(--text)]">
-                  {result.duration_ms.toFixed(1)}{" "}
-                  <span className="text-sm font-normal text-[var(--text-muted)]">
-                    ms
-                  </span>
-                </p>
-                <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                  Token:{" "}
-                  <span className="font-mono text-[var(--text)]">
-                    {result.normalized_tokens.join(", ")}
-                  </span>
-                </p>
-              </CardContent>
-            </Card>
+            <div className="p-4">
+              <p className="text-[11px] text-[var(--text-muted)]">
+                Waktu inspeksi
+              </p>
+              <p className="mt-1 font-mono text-xl font-bold text-[var(--text)]">
+                {result.duration_ms.toFixed(1)}{" "}
+                <span className="text-sm font-normal text-[var(--text-muted)]">
+                  ms
+                </span>
+              </p>
+              <p className="mt-0.5 truncate text-xs text-[var(--text-muted)]">
+                Token:{" "}
+                <span className="font-mono text-[var(--text)]">
+                  {result.normalized_tokens.join(", ")}
+                </span>
+              </p>
+            </div>
           </div>
 
-          {/* Research Callout */}
-          <div className="flex items-start gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-3 text-xs leading-relaxed text-[var(--text-muted)]">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--primary)]" />
-            <p>
-              <strong className="text-[var(--text)]">Catatan Metodologi:</strong>{" "}
-              Karena setiap model embedding dilatih secara independen (ruang vektor
-              tidak saling ter-align), perbandingan lintas model diukur melalui{" "}
-              <strong className="text-[var(--text)]">
-                Representational Neighborhood Overlap
-              </strong>{" "}
-              (indeks Jaccard Top-K dan keselarasan peringkat kata/ayat), bukan dot
-              product mentah antar ruang vektor yang berbeda.
-            </p>
-          </div>
+          <p className="border-t border-[var(--border)] pt-3 text-xs leading-relaxed text-[var(--text-muted)]">
+            Setiap model dilatih pada ruang vektor terpisah, sehingga perbandingan
+            lintas model diukur memakai irisan tetangga terdekat (Jaccard Top-K),
+            bukan dot product antar ruang yang berbeda.
+          </p>
 
           {/* Shared Neighbors Table */}
           {result.comparison.shared_similar_words.length > 0 && (
@@ -613,7 +584,7 @@ export function ModelInspectorClient() {
               onOpenGrid={() => {
                 if (!result.left.vector) return;
                 setGridModal({
-                  title: `Vektor "${result.word}" — ${result.left.model_name}`,
+                  title: `Vektor "${result.word}" (${result.left.model_name})`,
                   subtitle: `${result.left.vector.dimensions} dimensi · L2 norm ${result.left.vector.magnitude.toFixed(4)}`,
                   vector: result.left.vector,
                   filename: `vector_${result.word}_${result.left.model_id}.json`,
@@ -630,7 +601,7 @@ export function ModelInspectorClient() {
               onOpenGrid={() => {
                 if (!result.right.vector) return;
                 setGridModal({
-                  title: `Vektor "${result.word}" — ${result.right.model_name}`,
+                  title: `Vektor "${result.word}" (${result.right.model_name})`,
                   subtitle: `${result.right.vector.dimensions} dimensi · L2 norm ${result.right.vector.magnitude.toFixed(4)}`,
                   vector: result.right.vector,
                   filename: `vector_${result.word}_${result.right.model_id}.json`,
@@ -676,26 +647,31 @@ function InspectorSideCard({
 
   return (
     <Card className="flex flex-col">
-      <CardHeader className="space-y-2 border-b border-[var(--border)] pb-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="slate">{sideLabel}</Badge>
-            <h2 className="text-base font-bold text-[var(--text)]">
-              {side.model_name}
-            </h2>
-          </div>
-          <Badge variant={matchBadge.variant}>{matchBadge.label}</Badge>
+      <CardHeader className="space-y-1.5 border-b border-[var(--border)] pb-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-base font-bold text-[var(--text)]">
+            <span className="mr-2 font-mono text-[11px] font-normal text-[var(--text-muted)]">
+              {sideLabel}
+            </span>
+            {side.model_name}
+          </h2>
+          <span
+            className={cn(
+              "font-mono text-[11px] font-semibold",
+              side.found
+                ? "text-[var(--primary)]"
+                : "text-amber-700 dark:text-amber-400"
+            )}
+          >
+            {matchBadge.label}
+          </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-muted)]">
-          <Badge variant="slate">
-            {SOURCE_LABEL[side.source] || side.source}
-          </Badge>
-          <span>Kosakata: {formatNumber(side.vocab_size)}</span>
-          {side.stats && (
-            <span className="font-mono">· {side.stats.dimension}D</span>
-          )}
-        </div>
+        <p className="font-mono text-[11px] text-[var(--text-muted)]">
+          {SOURCE_LABEL[side.source] || side.source} ·{" "}
+          {formatNumber(side.vocab_size)} token
+          {side.stats ? ` · ${side.stats.dimension}D` : ""}
+        </p>
       </CardHeader>
 
       <CardContent className="flex-1 space-y-5 pt-5">

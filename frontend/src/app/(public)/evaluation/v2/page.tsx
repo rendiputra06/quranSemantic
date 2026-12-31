@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { EvaluationV3V4Client } from "@/components/evaluation/EvaluationV3V4Client";
 
 export const metadata: Metadata = {
-  title: "Evaluasi Pencarian V2 (Multi-View Lanjutan) — QuranSemantic",
+  title: "Evaluasi V2 (Multi-View) | QuranSemantic",
   description:
-    "Konfigurasi Multi-View lanjutan dengan quick presets, perbandingan Weighted/Voting/Meta, grafik batang SVG, dan analisis sensitivitas threshold.",
+    "Atur bobot model, bandingkan strategi Multi-View (Weighted, Voting, Meta), grafik SVG, dan sapuan threshold.",
 };
 
 export default function EvaluationV2Page() {

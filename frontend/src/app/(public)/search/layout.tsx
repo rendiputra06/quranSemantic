@@ -2,20 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Brain, ChevronRight, Layers } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const TABS = [
-  {
-    href: "/search/semantic",
-    label: "Semantik",
-    icon: Brain,
-  },
-  {
-    href: "/search/combination",
-    label: "Kombinasi Model",
-    icon: Layers,
-  },
+  { href: "/search/semantic", label: "Semantik" },
+  { href: "/search/combination", label: "Kombinasi Model" },
 ];
 
 export default function SearchWorkspaceLayout({
@@ -27,20 +18,19 @@ export default function SearchWorkspaceLayout({
   const activeTab = TABS.find((t) => pathname.startsWith(t.href)) || TABS[0];
 
   return (
-    <div className="mx-auto max-w-6xl px-4 pt-6 pb-10 sm:px-6">
-      {/* Breadcrumb & Unified Mode Switcher */}
-      <div className="mb-6 flex flex-col justify-between gap-4 border-b border-[var(--border)] pb-5 sm:flex-row sm:items-center">
+    <div className="mx-auto max-w-6xl px-4 pt-6 pb-12 sm:px-6">
+      <div className="mb-6 flex flex-col justify-between gap-3 border-b border-[var(--border)] sm:flex-row sm:items-end">
         <nav
           aria-label="Breadcrumb"
-          className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]"
+          className="flex items-center gap-1.5 pb-2.5 text-xs text-[var(--text-muted)]"
         >
           <Link href="/" className="hover:text-[var(--primary)]">
             Beranda
           </Link>
-          <ChevronRight className="h-3.5 w-3.5" />
+          <span>/</span>
           <span>Pencarian</span>
-          <ChevronRight className="h-3.5 w-3.5" />
-          <span className="font-semibold text-[var(--text)]">
+          <span>/</span>
+          <span className="font-medium text-[var(--text)]">
             {activeTab.label}
           </span>
         </nav>
@@ -48,10 +38,9 @@ export default function SearchWorkspaceLayout({
         <div
           role="tablist"
           aria-label="Mode pencarian Al-Quran"
-          className="inline-flex flex-wrap gap-1 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-1 shadow-xs"
+          className="flex items-center gap-6"
         >
           {TABS.map((tab) => {
-            const Icon = tab.icon;
             const active = pathname.startsWith(tab.href);
             return (
               <Link
@@ -60,14 +49,13 @@ export default function SearchWorkspaceLayout({
                 role="tab"
                 aria-selected={active}
                 className={cn(
-                  "inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-medium transition-all sm:text-sm",
+                  "-mb-px border-b-2 pb-2.5 text-sm font-semibold transition-colors",
                   active
-                    ? "bg-[var(--primary)] text-white shadow-xs"
-                    : "text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
+                    ? "border-[var(--primary)] text-[var(--primary)]"
+                    : "border-transparent text-[var(--text-muted)] hover:text-[var(--text)]"
                 )}
               >
-                <Icon className="h-4 w-4" />
-                <span>{tab.label}</span>
+                {tab.label}
               </Link>
             );
           })}

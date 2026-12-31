@@ -67,6 +67,7 @@ export interface SemanticModelInfo {
   name: string;
   description: string;
   source?: string;
+  source_file?: string | null;
   ready: boolean;
   dimension: number;
   vocab_size: number;
@@ -99,10 +100,12 @@ export interface SearchSettings extends PublicSearchDefaults {
 }
 
 export type ModelBuildTarget = "all" | "word2vec" | "fasttext" | "glove";
+export type ModelBuildSource = "auto" | "pretrained" | "controlled" | "corpus";
 
 export interface ModelBuildJobStatus {
   status: "idle" | "running" | "succeeded" | "failed";
   target: string | null;
+  source?: string | null;
   step: string;
   progress_percent: number;
   started_at: string | null;
@@ -112,9 +115,53 @@ export interface ModelBuildJobStatus {
   requested_by: string | null;
 }
 
+export interface PretrainedSourceInfo {
+  model_id: string;
+  subdir: string;
+  text_vector_file: string | null;
+  text_vector_size_bytes: number;
+  text_vector_mtime?: string | null;
+  legacy_model_file: string | null;
+  legacy_model_size_bytes: number;
+  pretrained_ready: boolean;
+  controlled_file?: string | null;
+  controlled_size_bytes?: number;
+  controlled_mtime?: string | null;
+  controlled_ready?: boolean;
+  auto_will_use: "pretrained" | "corpus_svd";
+  active_source: string;
+  active_source_file: string | null;
+}
+
+export interface TrainingCorpusFileInfo {
+  filename: string;
+  size_bytes: number;
+}
+
+export interface ControlledManifestOut {
+  trained_at: string | null;
+  dimension: number;
+  window: number;
+  min_count: number;
+  epochs: number;
+  glove_epochs: number;
+  seed: number;
+  stopwords_count: number;
+  keep_orang: boolean;
+  total_sentences: number;
+  total_tokens: number;
+  vocab_size: number;
+  corpus_sources: Array<{ name: string; sentences: number; tokens: number }>;
+  models: Record<string, { file?: string; vocab_size?: number; dimension?: number; duration_sec?: number; size_bytes?: number }>;
+}
+
 export interface ModelsOverviewResponse {
   semantic_models: SemanticModelInfo[];
   build_job: ModelBuildJobStatus;
+  pretrained_sources?: PretrainedSourceInfo[];
+  controlled_manifest?: ControlledManifestOut | null;
+  training_corpus_files?: TrainingCorpusFileInfo[];
+  stopwords_updated_at?: string | null;
 }
 
 export interface TestBenchTopHit {
@@ -132,6 +179,8 @@ export interface TestBenchEngineResult {
   total_hits: number;
   duration_ms: number;
   threshold_used: number | null;
+  matched_tokens?: string[];
+  oov_tokens?: string[];
   top_hits: TestBenchTopHit[];
   error: string | null;
 }
@@ -779,5 +828,142 @@ export interface ModelInspectResponse {
   left: ModelInspectSide;
   right: ModelInspectSide;
   comparison: ModelComparisonSummary;
+}
+
+// --- Admin Research: Evaluation Dataset & Benchmark Report ---
+
+export interface AdminEvalMethodScore {
+  method: string;
+  label: string;
+  precision: number;
+  recall: number;
+  f1: number;
+  true_positive: number;
+  false_positive: number;
+  false_negative: number;
+  threshold_used: number | null;
+  exec_time_ms: number;
+  evaluated_at: string | null;
+}
+
+export interface AdminEvalDatasetItem {
+  id: number;
+  text: string;
+  relevant_count: number;
+  relevant_refs: string[];
+  last_evaluated_at: string | null;
+  latest_scores: Record<string, AdminEvalMethodScore>;
+  best_method: string | null;
+  best_f1: number | null;
+}
+
+export interface AdminEvalDatasetOverview {
+  total_queries: number;
+  total_relevant_verses: number;
+  total_custom_rules: number;
+  queries: AdminEvalDatasetItem[];
+}
+
+export interface BenchmarkMethodAggregate {
+  method: string;
+  label: string;
+  queries_evaluated: number;
+  avg_precision: number;
+  avg_recall: number;
+  avg_f1: number;
+  avg_exec_time_ms: number;
+  total_tp: number;
+  total_fp: number;
+  total_fn: number;
+  best_query_count: number;
+}
+
+export interface BenchmarkReportResponse {
+  generated_at: string;
+  settings_snapshot: SearchSettings;
+  models_snapshot: SemanticModelInfo[];
+  query_count: number;
+  evaluated_query_count: number;
+  method_aggregates: BenchmarkMethodAggregate[];
+  per_query: AdminEvalDatasetItem[];
+}
+
+// --- Admin Research: Search Analytics & OOV Coverage ---
+
+export interface TopQueryStat {
+  query: string;
+  count: number;
+  avg_results: number;
+  avg_duration_ms: number;
+  zero_hit_count: number;
+  last_searched_at: string | null;
+}
+
+export interface ModeBreakdownStat {
+  mode: string;
+  count: number;
+  avg_results: number;
+  avg_duration_ms: number;
+  zero_hit_count: number;
+}
+
+export interface OovTokenCount {
+  token: string;
+  count: number;
+}
+
+export interface ModelCoverageStat {
+  model_id: string;
+  model_name: string;
+  source: string;
+  ready: boolean;
+  dimension: number;
+  vocab_size: number;
+  corpus_token_coverage: number;
+  corpus_unique_coverage: number;
+  covered_unique_tokens: number;
+  total_unique_tokens: number;
+  top_corpus_oov: OovTokenCount[];
+  top_query_oov: OovTokenCount[];
+}
+
+export interface AdminAnalyticsResponse {
+  total_searches: number;
+  unique_queries: number;
+  zero_hit_searches: number;
+  avg_duration_ms: number;
+  top_queries: TopQueryStat[];
+  zero_hit_queries: TopQueryStat[];
+  mode_breakdown: ModeBreakdownStat[];
+  corpus_total_tokens: number;
+  corpus_unique_tokens: number;
+  model_coverage: ModelCoverageStat[];
+}
+
+// --- Admin Research: Stopwords Management & Tokenization Preview ---
+
+export interface StopwordsConfigOut {
+  words: string[];
+  total_count: number;
+  default_count: number;
+  added_from_default: string[];
+  removed_from_default: string[];
+  keep_orang: boolean;
+  updated_at: string;
+  updated_by_id: number | null;
+}
+
+export interface TokenModelStatus {
+  token: string;
+  word2vec: boolean;
+  fasttext: boolean;
+  glove: boolean;
+}
+
+export interface TokenizePreviewResponse {
+  raw_tokens: string[];
+  removed_stopwords: string[];
+  final_tokens: string[];
+  token_coverage: TokenModelStatus[];
 }
 

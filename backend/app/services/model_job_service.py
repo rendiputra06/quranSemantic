@@ -25,6 +25,7 @@ class ModelBuildManager:
         self._state: dict[str, Any] = {
             "status": "idle",
             "target": None,
+            "source": None,
             "step": "",
             "progress_percent": 0,
             "started_at": None,
@@ -36,7 +37,11 @@ class ModelBuildManager:
 
     def get_status(self) -> dict[str, Any]:
         with self._lock:
-            return {**self._state, "built_models": list(self._state["built_models"])}
+            return {
+                **self._state,
+                "source": self._state.get("source"),
+                "built_models": list(self._state["built_models"]),
+            }
 
     def _update(self, **kwargs: Any) -> None:
         with self._lock:
@@ -46,10 +51,16 @@ class ModelBuildManager:
         self,
         target: str,
         *,
+        source: str = "auto",
         actor_id: int,
         actor_username: str,
         client_ip: str,
     ) -> dict[str, Any]:
+        if source not in semantic_builder.VALID_SOURCES:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Sumber build tidak valid: {source}",
+            )
         with self._lock:
             if self._state["status"] == "running":
                 raise HTTPException(
@@ -59,6 +70,7 @@ class ModelBuildManager:
             self._state = {
                 "status": "running",
                 "target": target,
+                "source": source,
                 "step": "Menyiapkan proses rebuild...",
                 "progress_percent": 5,
                 "started_at": _utcnow_iso(),
@@ -73,6 +85,7 @@ class ModelBuildManager:
             try:
                 built = semantic_builder.build_models(
                     target=target,
+                    source=source,
                     on_progress=lambda step, pct: self._update(
                         step=step, progress_percent=pct
                     ),
@@ -93,7 +106,7 @@ class ModelBuildManager:
                         actor_username=actor_username,
                         target_type="semantic_models",
                         target_id=",".join(built),
-                        details={"target": target, "built_models": built},
+                        details={"target": target, "source": source, "built_models": built},
                         ip_address=client_ip,
                     )
             except Exception as exc:
@@ -111,7 +124,7 @@ class ModelBuildManager:
                         actor_username=actor_username,
                         target_type="semantic_models",
                         target_id=target,
-                        details={"error": str(exc)[:300]},
+                        details={"source": source, "error": str(exc)[:300]},
                         ip_address=client_ip,
                     )
 
@@ -121,4 +134,3 @@ class ModelBuildManager:
 
 
 model_build_manager = ModelBuildManager()
-

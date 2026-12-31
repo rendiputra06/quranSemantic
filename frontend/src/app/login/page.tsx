@@ -3,7 +3,7 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Eye, EyeOff, Lock, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { BrandLogo } from "@/components/layout/BrandLogo";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { Alert } from "@/components/ui/Alert";
@@ -35,7 +35,10 @@ function LoginForm() {
         method: "POST",
         body: JSON.stringify({ username: username.trim(), password }),
       });
-      toast(`Selamat datang, ${res.data.user.full_name || res.data.user.username}!`, "success");
+      toast(
+        `Selamat datang, ${res.data.user.full_name || res.data.user.username}.`,
+        "success"
+      );
       const nextParam = searchParams.get("next");
       const destination = isSafeRelativeRedirect(nextParam)
         ? nextParam
@@ -53,28 +56,24 @@ function LoginForm() {
   }
 
   return (
-    <div className="geometric-pattern flex min-h-screen flex-col items-center justify-center px-4 py-12">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[var(--bg)] px-4 py-12">
       <div className="absolute top-4 right-4">
         <ThemeToggle />
       </div>
 
-      <div className="w-full max-w-md">
+      <div className="w-full max-w-sm">
         <div className="mb-6 flex justify-center">
           <Link href="/">
             <BrandLogo showSubtitle />
           </Link>
         </div>
 
-        <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-xl sm:p-8">
-          <div className="mb-6 text-center">
-            <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--primary-soft)] text-[var(--primary)]">
-              <Lock className="h-5 w-5" />
-            </span>
-            <h1 className="text-xl font-bold text-[var(--text)]">
-              Masuk Panel Admin
-            </h1>
-            <p className="mt-1 text-sm text-[var(--text-muted)]">
-              Akses terproteksi cookie JWT HttpOnly &amp; CSRF.
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-7">
+          <div className="mb-5">
+            <h1 className="text-lg font-bold text-[var(--text)]">Masuk admin</h1>
+            <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
+              Gunakan akun admin untuk mengelola model, pengaturan, dan dataset
+              evaluasi.
             </p>
           </div>
 
@@ -88,7 +87,7 @@ function LoginForm() {
             <div>
               <label
                 htmlFor="username"
-                className="mb-1.5 block text-xs font-semibold text-[var(--text)]"
+                className="mb-1.5 block text-xs font-medium text-[var(--text)]"
               >
                 Username
               </label>
@@ -107,7 +106,7 @@ function LoginForm() {
             <div>
               <label
                 htmlFor="password"
-                className="mb-1.5 block text-xs font-semibold text-[var(--text)]"
+                className="mb-1.5 block text-xs font-medium text-[var(--text)]"
               >
                 Password
               </label>
@@ -146,23 +145,18 @@ function LoginForm() {
               disabled={loading}
               className="mt-2 w-full"
             >
-              {loading ? "Memverifikasi..." : "Masuk ke Dashboard"}
+              {loading ? "Memverifikasi..." : "Masuk"}
             </Button>
           </form>
-
-          <div className="mt-6 flex items-center justify-center gap-1.5 border-t border-[var(--border)] pt-4 text-xs text-[var(--text-muted)]">
-            <ShieldCheck className="h-3.5 w-3.5 text-[var(--primary)]" />
-            <span>Sesi terenkripsi &amp; dilindungi rate limiter</span>
-          </div>
         </div>
 
-        <div className="mt-6 text-center">
+        <div className="mt-5 text-center">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--text-muted)] transition-colors hover:text-[var(--primary)]"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-muted)] transition-colors hover:text-[var(--primary)]"
           >
-            <ArrowLeft className="h-4 w-4" />
-            Kembali ke Pencarian Semantik
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Kembali ke Beranda
           </Link>
         </div>
       </div>
@@ -175,7 +169,7 @@ export default function LoginPage() {
     <Suspense
       fallback={
         <div className="flex min-h-screen items-center justify-center text-sm text-[var(--text-muted)]">
-          Memuat halaman login...
+          Memuat...
         </div>
       }
     >
@@ -183,4 +177,3 @@ export default function LoginPage() {
     </Suspense>
   );
 }
-

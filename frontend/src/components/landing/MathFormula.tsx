@@ -7,7 +7,7 @@ interface MathVariable {
 
 interface MathFormulaProps {
   title?: string;
-  badge?: string;
+  note?: string;
   children: React.ReactNode;
   variables?: MathVariable[];
   className?: string;
@@ -39,7 +39,7 @@ export function Frac({
 
 export function MathFormula({
   title,
-  badge,
+  note,
   children,
   variables,
   className,
@@ -47,39 +47,39 @@ export function MathFormula({
   return (
     <div
       className={cn(
-        "rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/70 p-4",
+        "rounded-xl border border-[var(--border)] border-l-2 border-l-[var(--primary)] bg-[var(--surface)] p-4",
         className
       )}
     >
-      {(title || badge) && (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      {(title || note) && (
+        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           {title && (
-            <span className="text-xs font-semibold tracking-wide text-[var(--text)]">
+            <span className="text-xs font-semibold text-[var(--text)]">
               {title}
             </span>
           )}
-          {badge && (
-            <span className="rounded-full bg-[var(--primary-soft)] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--primary)]">
-              {badge}
+          {note && (
+            <span className="text-[11px] text-[var(--text-muted)]">
+              {note}
             </span>
           )}
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-xl border border-[var(--border)]/80 bg-[var(--surface)] px-4 py-3.5 text-center font-serif text-base text-[var(--text)] sm:text-lg">
+      <div className="overflow-x-auto py-2.5 text-center font-serif text-base text-[var(--text)] sm:text-lg">
         <div className="inline-flex flex-wrap items-center justify-center gap-1 whitespace-nowrap">
           {children}
         </div>
       </div>
 
       {variables && variables.length > 0 && (
-        <dl className="mt-3 grid gap-x-4 gap-y-1.5 text-[11px] text-[var(--text-muted)] sm:grid-cols-2">
+        <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-1 border-t border-[var(--border)] pt-2.5 text-[11px] text-[var(--text-muted)]">
           {variables.map((v) => (
-            <div key={v.symbol} className="flex items-baseline gap-2">
+            <div key={v.symbol} className="inline-flex items-baseline gap-1.5">
               <dt className="shrink-0 font-serif font-semibold text-[var(--text)]">
                 {v.symbol}
               </dt>
-              <dd className="leading-snug">: {v.meaning}</dd>
+              <dd>{v.meaning}</dd>
             </div>
           ))}
         </dl>
@@ -87,4 +87,3 @@ export function MathFormula({
     </div>
   );
 }
-

@@ -4,18 +4,14 @@ import { useCallback, useEffect, useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
-  Compass,
   Download,
   Expand,
   Search,
-  Sparkles,
   X,
 } from "lucide-react";
 import { VectorGridModal } from "@/components/playground/VectorGridModal";
 import { Alert } from "@/components/ui/Alert";
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { Card, CardContent, CardHeader } from "@/components/ui/Card";
 import { Input, Select } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -28,7 +24,7 @@ import type {
   VectorExplorerResponse,
   VectorSummary,
 } from "@/lib/types/api";
-import { formatNumber } from "@/lib/utils";
+import { cn, formatNumber } from "@/lib/utils";
 
 export function VectorExplorerClient() {
   const [model, setModel] = useState<SemanticModelType>("word2vec");
@@ -79,7 +75,6 @@ export function VectorExplorerClient() {
     loadVectors();
   }, [loadVectors]);
 
-  // Debounce search filter
   useEffect(() => {
     const t = window.setTimeout(() => {
       setSearchQuery(searchInput.trim());
@@ -108,92 +103,101 @@ export function VectorExplorerClient() {
 
   return (
     <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight text-[var(--text)]">
+          Vector Explorer
+        </h1>
+        <p className="mt-1 text-sm text-[var(--text-muted)]">
+          Jelajahi vektor 6.236 ayat, urutkan dengan kata kueri, dan periksa dot
+          product per dimensi.
+        </p>
+      </div>
+
       <div className="grid gap-5 lg:grid-cols-12">
-        {/* Left Controls */}
         <div className="space-y-4 lg:col-span-4">
-          <Card>
-            <CardHeader>
-              <div className="flex items-center gap-2">
-                <Compass className="h-4 w-4 text-[var(--primary)]" />
-                <h1 className="text-base font-bold text-[var(--text)]">
-                  Vector Explorer
-                </h1>
+          <section className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+            <div className="flex items-baseline justify-between border-b border-[var(--border)] pb-2.5">
+              <h2 className="text-sm font-semibold text-[var(--text)]">
+                Pengaturan
+              </h2>
+              {data && (
+                <span className="font-mono text-xs text-[var(--primary)]">
+                  {data.dimension}D
+                </span>
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="ve-model"
+                className="mb-1 block text-xs text-[var(--text-muted)]"
+              >
+                Model embedding
+              </label>
+              <Select
+                id="ve-model"
+                value={model}
+                onChange={(e) => {
+                  setModel(e.target.value as SemanticModelType);
+                  setPage(1);
+                }}
+              >
+                <option value="word2vec">Word2Vec</option>
+                <option value="fasttext">FastText (sub-kata)</option>
+                <option value="glove">GloVe</option>
+                <option value="multiview">Multi-View (3 Model)</option>
+              </Select>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                setMatchWord(matchInput.trim());
+                setPage(1);
+              }}
+              className="space-y-2"
+            >
+              <label
+                htmlFor="ve-word"
+                className="block text-xs text-[var(--text-muted)]"
+              >
+                Urutkan berdasarkan kemiripan kata
+              </label>
+              <div className="flex gap-2">
+                <Input
+                  id="ve-word"
+                  value={matchInput}
+                  onChange={(e) => setMatchInput(e.target.value)}
+                  placeholder="mis. sabar, shalat, rahmat"
+                />
+                <Button type="submit" size="md" aria-label="Cocokkan kata">
+                  <Search className="h-4 w-4" />
+                </Button>
               </div>
-              {data && <Badge variant="emerald">{data.dimension}d</Badge>}
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <label
-                  htmlFor="ve-model"
-                  className="mb-1 block text-xs font-medium text-[var(--text)]"
-                >
-                  Model Embedding
-                </label>
-                <Select
-                  id="ve-model"
-                  value={model}
-                  onChange={(e) => {
-                    setModel(e.target.value as SemanticModelType);
+              {matchWord && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full"
+                  onClick={() => {
+                    setMatchInput("");
+                    setMatchWord("");
                     setPage(1);
                   }}
                 >
-                  <option value="word2vec">Word2Vec</option>
-                  <option value="fasttext">FastText (Subword)</option>
-                  <option value="glove">GloVe</option>
-                  <option value="multiview">Multi-View (3 Model)</option>
-                </Select>
-              </div>
-
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  setMatchWord(matchInput.trim());
-                  setPage(1);
-                }}
-                className="space-y-2"
-              >
-                <label
-                  htmlFor="ve-word"
-                  className="block text-xs font-medium text-[var(--text)]"
-                >
-                  Cocokkan Kata (Urutkan 6.236 Ayat)
-                </label>
-                <div className="flex gap-2">
-                  <Input
-                    id="ve-word"
-                    value={matchInput}
-                    onChange={(e) => setMatchInput(e.target.value)}
-                    placeholder="mis. sabar, shalat, rahmat..."
-                  />
-                  <Button type="submit" size="md">
-                    <Search className="h-4 w-4" />
-                  </Button>
-                </div>
-                {matchWord && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="w-full"
-                    onClick={() => {
-                      setMatchInput("");
-                      setMatchWord("");
-                      setPage(1);
-                    }}
-                  >
-                    <X className="h-3.5 w-3.5" />
-                    Bersihkan Pencocokan
-                  </Button>
-                )}
-              </form>
-            </CardContent>
-          </Card>
+                  <X className="h-3.5 w-3.5" />
+                  Hapus pencocokan
+                </Button>
+              )}
+            </form>
+          </section>
 
           {data?.word_vector && (
-            <Card>
-              <CardHeader>
+            <section className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+              <div className="flex items-center justify-between gap-2">
                 <h2 className="text-xs font-semibold text-[var(--text)]">
-                  Vektor Kata: &ldquo;{data.match_word}&rdquo;
+                  Vektor kata: &ldquo;{data.match_word}&rdquo;
                 </h2>
                 <Button
                   type="button"
@@ -201,7 +205,7 @@ export function VectorExplorerClient() {
                   size="sm"
                   onClick={() =>
                     setWordModalVector({
-                      title: `Vektor Kata "${data.match_word}" (${data.model})`,
+                      title: `Vektor kata "${data.match_word}" (${data.model})`,
                       vector: data.word_vector!,
                     })
                   }
@@ -209,40 +213,43 @@ export function VectorExplorerClient() {
                   <Expand className="h-3 w-3" />
                   {data.word_vector.dimensions}D
                 </Button>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="grid grid-cols-2 gap-2 text-center text-xs">
-                  <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-2">
-                    <p className="text-[10px] text-[var(--text-muted)]">Dimensi</p>
-                    <p className="font-bold text-[var(--text)]">
-                      {data.word_vector.dimensions}d
-                    </p>
-                  </div>
-                  <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-2">
-                    <p className="text-[10px] text-[var(--text-muted)]">Magnitude</p>
-                    <p className="font-bold text-[var(--primary)]">
-                      {data.word_vector.magnitude.toFixed(4)}
-                    </p>
-                  </div>
+              </div>
+              <div className="grid grid-cols-2 divide-x divide-[var(--border)] rounded-lg border border-[var(--border)] text-center text-xs">
+                <div className="p-2">
+                  <p className="text-[10px] text-[var(--text-muted)]">Dimensi</p>
+                  <p className="font-mono font-semibold text-[var(--text)]">
+                    {data.word_vector.dimensions}D
+                  </p>
                 </div>
-                <p className="break-all rounded-lg bg-slate-950 p-2.5 font-mono text-[10px] text-amber-300">
-                  [ {data.word_vector.values_preview.map((v) => v.toFixed(4)).join(", ")}, ... ]
-                </p>
-              </CardContent>
-            </Card>
+                <div className="p-2">
+                  <p className="text-[10px] text-[var(--text-muted)]">
+                    Magnitude
+                  </p>
+                  <p className="font-mono font-semibold text-[var(--primary)]">
+                    {data.word_vector.magnitude.toFixed(4)}
+                  </p>
+                </div>
+              </div>
+              <p className="break-all rounded-lg bg-slate-950 p-2.5 font-mono text-[10px] text-amber-300">
+                [{" "}
+                {data.word_vector.values_preview
+                  .map((v) => v.toFixed(4))
+                  .join(", ")}
+                , ... ]
+              </p>
+            </section>
           )}
         </div>
 
-        {/* Right Table */}
-        <Card className="lg:col-span-8">
-          <CardHeader className="flex-wrap">
+        <section className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] lg:col-span-8">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-5 py-3.5">
             <div>
               <h2 className="text-sm font-semibold text-[var(--text)]">
-                Database Vektor Ayat
+                Daftar vektor ayat
               </h2>
-              <p className="text-xs text-[var(--text-muted)]">
+              <p className="font-mono text-xs text-[var(--text-muted)]">
                 {data
-                  ? `${formatNumber(data.total_verses)} ayat · Model ${data.model.toUpperCase()}`
+                  ? `${formatNumber(data.total_verses)} ayat · ${data.model}`
                   : "Memuat..."}
               </p>
             </div>
@@ -250,11 +257,11 @@ export function VectorExplorerClient() {
               <Input
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Saring surah / teks / 2:255..."
+                placeholder="Saring surah, teks, atau 2:255"
                 aria-label="Saring ayat"
               />
             </div>
-          </CardHeader>
+          </div>
 
           {error && (
             <div className="p-4">
@@ -268,131 +275,144 @@ export function VectorExplorerClient() {
               <Skeleton className="h-12 w-full" />
               <Skeleton className="h-12 w-full" />
             </div>
-          ) : data && (
-            <>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-[var(--border)] bg-[var(--surface-muted)]/60 text-[var(--text-muted)]">
-                    <tr>
-                      <th className="px-4 py-3 font-medium">Ayat</th>
-                      <th className="px-4 py-3 font-medium">Terjemahan</th>
-                      {matchWord && (
-                        <th className="px-4 py-3 font-medium">Skor</th>
-                      )}
-                      <th className="px-4 py-3 font-medium">Preview Vektor (10d)</th>
-                      <th className="px-4 py-3 text-right font-medium">Aksi</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[var(--border)]">
-                    {data.items.length === 0 ? (
+          ) : (
+            data && (
+              <>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-muted)]">
                       <tr>
-                        <td
-                          colSpan={matchWord ? 5 : 4}
-                          className="px-4 py-10 text-center text-[var(--text-muted)]"
-                        >
-                          Tidak ada ayat yang cocok dengan filter.
-                        </td>
+                        <th className="px-4 py-2.5 font-semibold">Ayat</th>
+                        <th className="px-4 py-2.5 font-semibold">
+                          Terjemahan
+                        </th>
+                        {matchWord && (
+                          <th className="px-4 py-2.5 font-semibold">Cosine</th>
+                        )}
+                        <th className="px-4 py-2.5 font-semibold">
+                          Preview vektor
+                        </th>
+                        <th className="px-4 py-2.5 text-right font-semibold">
+                          Aksi
+                        </th>
                       </tr>
-                    ) : (
-                      data.items.map((row) => (
-                        <tr key={row.id} className="hover:bg-[var(--surface-muted)]/30">
-                          <td className="whitespace-nowrap px-4 py-3">
-                            <p className="font-semibold text-[var(--primary)]">
-                              {row.ref}
-                            </p>
-                            <p className="text-[11px] text-[var(--text-muted)]">
-                              {row.surah_name_latin}
-                            </p>
-                          </td>
-                          <td className="max-w-xs px-4 py-3">
-                            <p className="line-clamp-2 text-[var(--text)]">
-                              {row.translation_id}
-                            </p>
-                          </td>
-                          {matchWord && (
-                            <td className="whitespace-nowrap px-4 py-3">
-                              {row.similarity !== null ? (
-                                <div className="w-24 space-y-1">
-                                  <span className="font-semibold text-[var(--text)]">
-                                    {(row.similarity * 100).toFixed(1)}%
-                                  </span>
-                                  <div className="h-1.5 overflow-hidden rounded-full bg-[var(--surface-muted)]">
-                                    <div
-                                      className="h-full rounded-full bg-[var(--primary)]"
-                                      style={{
-                                        width: `${Math.max(0, Math.min(100, row.similarity * 100))}%`,
-                                      }}
-                                    />
-                                  </div>
-                                </div>
-                              ) : (
-                                "-"
-                              )}
-                            </td>
-                          )}
-                          <td className="px-4 py-3 font-mono text-[10px] text-[var(--text-muted)]">
-                            [{row.vector_preview.slice(0, 4).map((v) => v.toFixed(3)).join(", ")}, ...]
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-3 text-right">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => openDetail(row)}
-                            >
-                              <Sparkles className="h-3.5 w-3.5 text-[var(--primary)]" />
-                              Inspeksi
-                            </Button>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--border)]">
+                      {data.items.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={matchWord ? 5 : 4}
+                            className="px-4 py-10 text-center text-[var(--text-muted)]"
+                          >
+                            Tidak ada ayat yang cocok dengan filter.
                           </td>
                         </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-
-              <div className="flex items-center justify-between border-t border-[var(--border)] px-5 py-3 text-xs text-[var(--text-muted)]">
-                <span>
-                  Halaman {data.page} / {data.total_pages}
-                </span>
-                <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={page <= 1}
-                    onClick={() => setPage((p) => p - 1)}
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={page >= data.total_pages}
-                    onClick={() => setPage((p) => p + 1)}
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </Button>
+                      ) : (
+                        data.items.map((row) => (
+                          <tr
+                            key={row.id}
+                            className="hover:bg-[var(--surface-muted)]/40"
+                          >
+                            <td className="whitespace-nowrap px-4 py-3">
+                              <p className="font-mono font-semibold text-[var(--primary)]">
+                                {row.ref}
+                              </p>
+                              <p className="text-[11px] text-[var(--text-muted)]">
+                                {row.surah_name_latin}
+                              </p>
+                            </td>
+                            <td className="max-w-xs px-4 py-3">
+                              <p className="line-clamp-2 text-[var(--text)]">
+                                {row.translation_id}
+                              </p>
+                            </td>
+                            {matchWord && (
+                              <td className="whitespace-nowrap px-4 py-3">
+                                {row.similarity !== null ? (
+                                  <div className="w-24 space-y-1">
+                                    <span className="font-mono font-semibold text-[var(--text)]">
+                                      {row.similarity.toFixed(4)}
+                                    </span>
+                                    <div className="h-1.5 overflow-hidden rounded-full bg-[var(--surface-muted)]">
+                                      <div
+                                        className="h-full rounded-full bg-[var(--primary)]"
+                                        style={{
+                                          width: `${Math.max(0, Math.min(100, row.similarity * 100))}%`,
+                                        }}
+                                      />
+                                    </div>
+                                  </div>
+                                ) : (
+                                  "-"
+                                )}
+                              </td>
+                            )}
+                            <td className="px-4 py-3 font-mono text-[10px] text-[var(--text-muted)]">
+                              [
+                              {row.vector_preview
+                                .slice(0, 4)
+                                .map((v) => v.toFixed(3))
+                                .join(", ")}
+                              , ...]
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3 text-right">
+                              <button
+                                type="button"
+                                onClick={() => openDetail(row)}
+                                className="font-medium text-[var(--primary)] hover:underline cursor-pointer"
+                              >
+                                Inspeksi
+                              </button>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
                 </div>
-              </div>
-            </>
+
+                <div className="flex items-center justify-between border-t border-[var(--border)] px-5 py-3 text-xs text-[var(--text-muted)]">
+                  <span className="font-mono">
+                    Halaman {data.page} / {data.total_pages}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={page <= 1}
+                      onClick={() => setPage((p) => p - 1)}
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={page >= data.total_pages}
+                      onClick={() => setPage((p) => p + 1)}
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              </>
+            )
           )}
-        </Card>
+        </section>
       </div>
 
-      {/* Dot-Product Inspection Modal */}
       <Modal
         open={detailOpen}
         onClose={() => setDetailOpen(false)}
         title={
           detail
-            ? `Inspeksi Vektor & Dot Product — QS. ${detail.surah_name_latin} (${detail.ref})`
+            ? `Inspeksi vektor: QS. ${detail.surah_name_latin} (${detail.ref})`
             : "Memuat detail vektor..."
         }
         description={
           detail
-            ? `Model ${detail.model.toUpperCase()} · ${detail.verse_vector.dimensions} dimensi`
+            ? `${detail.model} · ${detail.verse_vector.dimensions} dimensi`
             : undefined
         }
         maxWidthClass="max-w-3xl"
@@ -406,44 +426,46 @@ export function VectorExplorerClient() {
           <Alert variant="error">Gagal memuat detail inspeksi vektor.</Alert>
         ) : (
           <div className="max-h-[70vh] space-y-4 overflow-y-auto pr-1">
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-4">
+            <div className="space-y-1.5 border-b border-[var(--border)] pb-4">
               <p className="font-arabic text-right text-xl leading-[2.3] text-[var(--text)]">
                 {detail.arabic_text}
               </p>
-              <p className="mt-1.5 text-xs text-[var(--text-muted)]">
+              <p className="text-xs text-[var(--text-muted)]">
                 {detail.translation_id}
               </p>
             </div>
 
             <div>
               <p className="mb-2 text-xs font-semibold text-[var(--text)]">
-                Token Ayat (Valid vs OOV)
+                Token ayat (valid vs OOV)
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {detail.token_details.map((td, idx) => (
-                  <Badge
+                  <span
                     key={`${td.token}-${idx}`}
-                    variant={td.is_oov ? "red" : "emerald"}
+                    className={cn(
+                      "rounded border px-2 py-0.5 font-mono text-[11px]",
+                      td.is_oov
+                        ? "border-red-300 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/30 dark:text-red-300"
+                        : "border-[var(--border)] bg-[var(--primary-soft)]/50 text-[var(--primary)]"
+                    )}
                   >
                     {td.token}
                     {td.is_oov ? " (OOV)" : ""}
-                  </Badge>
+                  </span>
                 ))}
               </div>
             </div>
 
             {detail.cosine_similarity !== null && detail.word_vector && (
-              <div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 dark:border-emerald-800/60 dark:bg-emerald-950/20">
+              <div className="space-y-3 rounded-xl border border-[var(--border)] border-l-2 border-l-[var(--primary)] bg-[var(--surface)] p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="text-xs font-semibold text-[var(--primary)]">
-                      Cosine Similarity (&ldquo;{detail.match_word}&rdquo; × {detail.ref})
+                    <p className="text-xs text-[var(--text-muted)]">
+                      Cosine similarity ({detail.match_word} × {detail.ref})
                     </p>
-                    <p className="font-mono text-2xl font-bold text-[var(--text)]">
-                      {detail.cosine_similarity.toFixed(6)}{" "}
-                      <span className="text-sm font-medium text-[var(--primary)]">
-                        ({(detail.cosine_similarity * 100).toFixed(2)}%)
-                      </span>
+                    <p className="font-mono text-2xl font-bold text-[var(--primary)]">
+                      {detail.cosine_similarity.toFixed(6)}
                     </p>
                   </div>
                   <Button
@@ -464,16 +486,16 @@ export function VectorExplorerClient() {
 
                 <div>
                   <p className="mb-2 text-xs font-semibold text-[var(--text)]">
-                    Top-8 Dimensi Penyumbang Skor Tertinggi (qᵢ × vᵢ)
+                    8 dimensi penyumbang terbesar (qᵢ × vᵢ)
                   </p>
-                  <div className="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--surface)]">
+                  <div className="overflow-x-auto rounded-lg border border-[var(--border)]">
                     <table className="w-full text-left font-mono text-[11px]">
-                      <thead className="border-b border-[var(--border)] bg-[var(--surface-muted)]/60 text-[var(--text-muted)]">
+                      <thead className="border-b border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-muted)]">
                         <tr>
                           <th className="px-3 py-1.5">Dim</th>
                           <th className="px-3 py-1.5 text-right">Kata (qᵢ)</th>
                           <th className="px-3 py-1.5 text-right">Ayat (vᵢ)</th>
-                          <th className="px-3 py-1.5 text-right">Produk (qᵢ·vᵢ)</th>
+                          <th className="px-3 py-1.5 text-right">Produk</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[var(--border)]">
@@ -514,13 +536,13 @@ export function VectorExplorerClient() {
                 size="sm"
                 onClick={() =>
                   setWordModalVector({
-                    title: `Vektor Ayat ${detail.ref} (${detail.model})`,
+                    title: `Vektor ayat ${detail.ref} (${detail.model})`,
                     vector: detail.verse_vector,
                   })
                 }
               >
                 <Expand className="h-3.5 w-3.5" />
-                Lihat Vektor Ayat {detail.verse_vector.dimensions}D
+                Lihat vektor {detail.verse_vector.dimensions}D
               </Button>
             </div>
           </div>
@@ -537,4 +559,3 @@ export function VectorExplorerClient() {
     </div>
   );
 }
-
