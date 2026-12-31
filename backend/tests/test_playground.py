@@ -74,7 +74,7 @@ def test_playground_simulate_single_and_ensemble(pg_client: TestClient) -> None:
     assert (
         pg_client.post(
             "/api/v1/playground/simulate",
-            json={"query": "sabar", "limit": 100},
+            json={"query": "sabar", "limit": 250},
         ).status_code
         == 422
     )
@@ -238,4 +238,85 @@ def test_playground_model_inspector_comparison(pg_client: TestClient) -> None:
         ).status_code
         == 422
     )
+
+
+def test_playground_multiview_concat_and_heterogeneous_svd(
+    client: TestClient,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import json
+    import numpy as np
+
+    vdir = tmp_path / "het_vectors"
+    vdir.mkdir(parents=True, exist_ok=True)
+    verse_ids = np.array([1, 2, 3, 4], dtype=np.int32)
+
+    def _save_het(mid: str, dim: int, vocab: list[str]) -> None:
+        rng = np.random.default_rng(10 + dim)
+        wvec = np.zeros((len(vocab), dim), dtype=np.float32)
+        for i in range(len(vocab)):
+            wvec[i, i % dim] = 1.0
+        vvec = np.zeros((4, dim), dtype=np.float32)
+        vvec[0, 0] = 1.0
+        vvec[1, 1 % dim] = 1.0
+        vvec[2, 0] = 0.8
+        vvec[2, 1 % dim] = 0.6
+        vvec[3] = rng.normal(0.0, 0.2, size=dim).astype(np.float32)
+        vvec = vvec / np.linalg.norm(vvec, axis=1, keepdims=True)
+        np.savez_compressed(
+            vdir / f"{mid}.npz",
+            feature_vectors=wvec,
+            feature_weights=np.ones(len(vocab), dtype=np.float32),
+            verse_ids=verse_ids,
+            verse_vectors=vvec,
+        )
+        (vdir / f"{mid}.meta.json").write_text(
+            json.dumps(
+                {
+                    "model_id": mid,
+                    "name": mid,
+                    "description": mid,
+                    "source": "pretrained",
+                    "dimension": dim,
+                    "vocab": vocab,
+                    "ngram_min": 0,
+                    "ngram_max": 0,
+                    "verse_count": 4,
+                }
+            ),
+            encoding="utf-8",
+        )
+
+    # Heterogeneous dims: 8D + 4D + 4D (glove missing "sabar" -> OOV for glove!)
+    _save_het("word2vec", 8, ["sabar", "salat"])
+    _save_het("fasttext", 4, ["sabar", "salat"])
+    _save_het("glove", 4, ["zakat"])
+
+    monkeypatch.setattr(sem_reg_mod, "VECTORS_DIR", vdir)
+    sem_reg_mod.semantic_registry.reload()
+
+    # Concatenation with 2 active models (8D + 4D = 12D) and extended limit=100
+    res = client.post(
+        "/api/v1/playground/simulate",
+        json={
+            "query": "sabar",
+            "model": "multiview",
+            "aggregation_method": "concatenation",
+            "model_weights": {"word2vec": 1.0, "fasttext": 1.0, "glove": 1.0},
+            "limit": 100,
+        },
+    )
+    assert res.status_code == 200, res.text
+    data = res.json()["data"]
+    assert data["query_vector"]["dimensions"] == 12
+    assert len(data["pca_points"]) >= 3
+    assert data["sub_vectors"]["word2vec"]["dimensions"] == 8
+    assert data["sub_vectors"]["fasttext"]["dimensions"] == 4
+    assert data["sub_vectors"]["glove"] is None
+    # Active-model normalization: perfect match on both W2V & FT should reach ~1.0
+    assert data["results"][0]["similarity"] >= 0.99
+
+    monkeypatch.undo()
+    sem_reg_mod.semantic_registry.reload()
 

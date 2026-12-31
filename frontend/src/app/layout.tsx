@@ -34,7 +34,7 @@ export default function RootLayout({
       className={`${plusJakartaSans.variable} ${scheherazadeNew.variable}`}
       suppressHydrationWarning
     >
-      <body className="min-h-screen antialiased">
+      <body className="min-h-screen antialiased" suppressHydrationWarning>
         <ThemeProvider>
           <ToastProvider>{children}</ToastProvider>
         </ThemeProvider>

@@ -3,12 +3,12 @@
 import { cn } from "@/lib/utils";
 
 const STEPS = [
-  { id: 1, title: "1. Input & preprocessing", subtitle: "Lowercase · token · stopwords" },
-  { id: 2, title: "2. Bobot token & embedding", subtitle: "Bobot kata · tetangga terdekat" },
-  { id: 3, title: "3. Ruang vektor 2D (SVD)", subtitle: "Proyeksi kueri vs ayat" },
-  { id: 4, title: "4. Similarity & fusion", subtitle: "Cosine · score / rank / concat" },
-  { id: 5, title: "5. Peringkat ayat", subtitle: "Hasil terurut · tafsir Kemenag" },
-  { id: 6, title: "6. Evaluasi P / R / F1", subtitle: "Confusion matrix · TP / FP / FN" },
+  { id: 1, title: "1. Input & preprocessing", subtitle: "Bersihkan teks · buang kata umum" },
+  { id: 2, title: "2. Bobot kata & makna", subtitle: "Ubah kata jadi angka · tetangga kata" },
+  { id: 3, title: "3. Peta kedekatan 2D", subtitle: "Proyeksi kueri vs ayat (SVD)" },
+  { id: 4, title: "4. Skor & penggabungan", subtitle: "Hitung skor 0-1 · gabung model" },
+  { id: 5, title: "5. Peringkat ayat", subtitle: "Ayat terurut di atas batas skor" },
+  { id: 6, title: "6. Evaluasi hasil", subtitle: "Bandingkan dengan kunci jawaban" },
 ];
 
 export function PipelineFlowchartSvg({

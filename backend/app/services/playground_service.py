@@ -115,14 +115,22 @@ def _compute_pca_2d(
     return points
 
 
-def _average_vectors_same_dim(vectors: list[np.ndarray]) -> np.ndarray | None:
-    if not vectors:
+def _concat_weighted_vectors(
+    items: list[tuple[np.ndarray, float]],
+) -> np.ndarray | None:
+    """Concatenate heterogeneous-dim vectors with optional weights and L2-normalize."""
+    if not items:
         return None
-    target_dim = vectors[0].shape[0]
-    uniform = [v for v in vectors if v.shape[0] == target_dim]
-    mean_vec = np.mean(uniform, axis=0)
-    norm = float(np.linalg.norm(mean_vec))
-    return (mean_vec / norm).astype(np.float32) if norm > 1e-12 else None
+    weights = [max(float(w), 0.0) for _, w in items]
+    if sum(weights) <= 1e-12:
+        weights = [1.0] * len(items)
+    parts = [
+        (vec.astype(np.float32).flatten() * w)
+        for (vec, _), w in zip(items, weights)
+    ]
+    concat = np.concatenate(parts, axis=0)
+    norm = float(np.linalg.norm(concat))
+    return (concat / norm).astype(np.float32) if norm > 1e-12 else None
 
 
 def run_simulation(
@@ -248,14 +256,25 @@ def run_simulation(
                     )
                 )
         elif payload.aggregation_method == "concatenation":
-            w1, w2, w3 = w_map["word2vec"], w_map["fasttext"], w_map["glove"]
-            norm_factor = max(math.sqrt(w1 * w1 + w2 * w2 + w3 * w3) * math.sqrt(3.0), 1e-6)
+            active_mids = [mid for mid in BASE_MODEL_IDS if sub_vecs[mid] is not None]
+            active_weights = [max(w_map[mid], 0.0) for mid in active_mids]
+            if sum(active_weights) <= 1e-12:
+                active_weights = [1.0] * len(active_mids)
+            norm_factor = max(
+                math.sqrt(sum(w * w for w in active_weights))
+                * math.sqrt(float(len(active_mids))),
+                1e-6,
+            )
             for vid in all_vids:
                 s1 = raw_maps["word2vec"].get(vid, 0.0)
                 s2 = raw_maps["fasttext"].get(vid, 0.0)
                 s3 = raw_maps["glove"].get(vid, 0.0)
-                sim = min((w1 * s1 + w2 * s2 + w3 * s3) / norm_factor, 1.0)
-                m_count = sum(1 for s in (s1, s2, s3) if s >= 0.25)
+                num = sum(
+                    w * raw_maps[mid].get(vid, 0.0)
+                    for mid, w in zip(active_mids, active_weights)
+                )
+                sim = min(num / norm_factor, 1.0)
+                m_count = sum(1 for mid in active_mids if raw_maps[mid].get(vid, 0.0) >= 0.25)
                 ranked_raw.append(
                     (
                         vid,
@@ -302,10 +321,13 @@ def run_simulation(
         ranked = ranked_raw[: payload.limit]
         meta_map = quran_repo.get_verses_by_ids(db, [r[0] for r in ranked])
 
-        # Use uniform-dim average vector for query & 2D SVD visualization
-        avg_q = _average_vectors_same_dim(valid_sub)
-        assert avg_q is not None
-        query_vec_summary = _to_vector_summary(avg_q)
+        # Concatenate all active non-OOV views (supports heterogeneous dims like 200D+100D+100D)
+        active_mids = [mid for mid in BASE_MODEL_IDS if sub_vecs[mid] is not None]
+        concat_q = _concat_weighted_vectors(
+            [(sub_vecs[mid], w_map[mid]) for mid in active_mids if sub_vecs[mid] is not None]
+        )
+        assert concat_q is not None
+        query_vec_summary = _to_vector_summary(concat_q)
         sub_vectors_out = {
             mid: (_to_vector_summary(vec) if vec is not None else None)
             for mid, vec in sub_vecs.items()
@@ -316,17 +338,20 @@ def run_simulation(
             meta = meta_map.get(vid)
             if not meta:
                 continue
-            vv_list = [
-                v for mid in BASE_MODEL_IDS
-                if (v := semantic_registry.get_verse_vector_by_id(mid, vid)) is not None
-                and v.shape[0] == avg_q.shape[0]
-            ]
-            avg_v = _average_vectors_same_dim(vv_list)
-            if avg_v is not None:
+            vv_items: list[tuple[np.ndarray, float]] = []
+            for mid in active_mids:
+                sub_q = sub_vecs[mid]
+                assert sub_q is not None
+                v_m = semantic_registry.get_verse_vector_by_id(mid, vid)
+                if v_m is None or v_m.shape[0] != sub_q.shape[0]:
+                    v_m = np.zeros(sub_q.shape[0], dtype=np.float32)
+                vv_items.append((v_m, 1.0))
+            concat_v = _concat_weighted_vectors(vv_items)
+            if concat_v is not None:
                 pca_inputs.append(
-                    (f"{meta['surah_number']}:{meta['verse_number']}", sim, meta["surah_number"], meta["verse_number"], avg_v)
+                    (f"{meta['surah_number']}:{meta['verse_number']}", sim, meta["surah_number"], meta["verse_number"], concat_v)
                 )
-        pca_points = _compute_pca_2d(avg_q, pca_inputs)
+        pca_points = _compute_pca_2d(concat_q, pca_inputs)
         matched_tokens = list(matched_set.keys())
         oov_tokens = [t for t in oov_set.keys() if t not in matched_set]
 

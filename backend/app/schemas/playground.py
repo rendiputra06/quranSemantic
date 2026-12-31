@@ -44,7 +44,7 @@ class PlaygroundSimulateRequest(BaseModel):
     token_weights: dict[str, float] = Field(default_factory=dict)
     model_weights: dict[str, float] = Field(default_factory=dict)
     voting_bonus: float = Field(default=0.05, ge=0.0, le=0.3)
-    limit: int = Field(default=30, ge=1, le=50)
+    limit: int = Field(default=30, ge=1, le=200)
 
     @field_validator("query")
     @classmethod
