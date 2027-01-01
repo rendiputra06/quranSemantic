@@ -351,6 +351,73 @@ export interface VectorDetailResponse {
   top_contributions: TopDimContribution[];
 }
 
+export interface WorkedTokenVector {
+  token: string;
+  is_oov: boolean;
+  values_preview: number[];
+}
+
+export interface WorkedDimRow {
+  dimension: number;
+  query_val: number;
+  verse_val: number;
+  product: number;
+}
+
+export interface WorkedModelTrace {
+  model_id: BaseModelType;
+  label: string;
+  source: string;
+  dimension: number;
+  ready: boolean;
+  query_tokens: WorkedTokenVector[];
+  verse_tokens: WorkedTokenVector[];
+  verse_valid_token_count: number;
+  verse_oov_token_count: number;
+  verse_mean_preview: number[];
+  verse_raw_magnitude: number;
+  query_vector: VectorSummary | null;
+  verse_vector: VectorSummary | null;
+  dot_product: number | null;
+  query_norm: number | null;
+  verse_norm: number | null;
+  raw_cosine: number | null;
+  cosine_similarity: number | null;
+  rank_in_corpus: number | null;
+  passes_threshold: boolean;
+  sample_dims: WorkedDimRow[];
+  top_contributions: TopDimContribution[];
+}
+
+export interface WorkedAggregationTrace {
+  method: MultiViewAggregation;
+  weights: Record<string, number>;
+  voting_bonus: number;
+  strong_model_count: number;
+  voting_applied: boolean;
+  formula_label: string;
+  formula_substituted: string;
+  final_score: number;
+  threshold: number;
+  is_relevant: boolean;
+}
+
+export interface WorkedExampleResponse {
+  query: string;
+  query_preprocessing: PreprocessingTrace;
+  verse_id: number;
+  ref: string;
+  surah_number: number;
+  surah_name_latin: string;
+  surah_name_arabic: string;
+  verse_number: number;
+  arabic_text: string;
+  translation_id: string;
+  verse_preprocessing: PreprocessingTrace;
+  models: WorkedModelTrace[];
+  aggregation: WorkedAggregationTrace;
+}
+
 export interface IndividualScores {
   word2vec: number | null;
   fasttext: number | null;

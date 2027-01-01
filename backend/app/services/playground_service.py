@@ -39,6 +39,12 @@ from app.schemas.playground import (
     VectorStats,
     VectorSummary,
     ViewSegment,
+    WorkedAggregationTrace,
+    WorkedDimRow,
+    WorkedExampleRequest,
+    WorkedExampleResponse,
+    WorkedModelTrace,
+    WorkedTokenVector,
 )
 from app.services.semantic_registry import (
     BASE_MODEL_IDS,
@@ -256,10 +262,14 @@ def run_simulation(
                     )
                 )
         elif payload.aggregation_method == "concatenation":
-            active_mids = [mid for mid in BASE_MODEL_IDS if sub_vecs[mid] is not None]
-            active_weights = [max(w_map[mid], 0.0) for mid in active_mids]
-            if sum(active_weights) <= 1e-12:
-                active_weights = [1.0] * len(active_mids)
+            non_oov_mids = [mid for mid in BASE_MODEL_IDS if sub_vecs[mid] is not None]
+            weighted_mids = [mid for mid in non_oov_mids if w_map[mid] > 1e-12]
+            active_mids = weighted_mids if weighted_mids else non_oov_mids
+            active_weights = (
+                [w_map[mid] for mid in active_mids]
+                if weighted_mids
+                else [1.0] * len(active_mids)
+            )
             norm_factor = max(
                 math.sqrt(sum(w * w for w in active_weights))
                 * math.sqrt(float(len(active_mids))),
@@ -322,7 +332,9 @@ def run_simulation(
         meta_map = quran_repo.get_verses_by_ids(db, [r[0] for r in ranked])
 
         # Concatenate all active non-OOV views (supports heterogeneous dims like 200D+100D+100D)
-        active_mids = [mid for mid in BASE_MODEL_IDS if sub_vecs[mid] is not None]
+        non_oov_mids = [mid for mid in BASE_MODEL_IDS if sub_vecs[mid] is not None]
+        weighted_mids = [mid for mid in non_oov_mids if w_map[mid] > 1e-12]
+        active_mids = weighted_mids if weighted_mids else non_oov_mids
         concat_q = _concat_weighted_vectors(
             [(sub_vecs[mid], w_map[mid]) for mid in active_mids if sub_vecs[mid] is not None]
         )
@@ -345,7 +357,7 @@ def run_simulation(
                 v_m = semantic_registry.get_verse_vector_by_id(mid, vid)
                 if v_m is None or v_m.shape[0] != sub_q.shape[0]:
                     v_m = np.zeros(sub_q.shape[0], dtype=np.float32)
-                vv_items.append((v_m, 1.0))
+                vv_items.append((v_m, w_map[mid]))
             concat_v = _concat_weighted_vectors(vv_items)
             if concat_v is not None:
                 pca_inputs.append(
@@ -1182,5 +1194,317 @@ def inspect_model_comparison(
         left=left_side,
         right=right_side,
         comparison=comparison,
+    )
+
+
+def run_worked_example(
+    db: Session, payload: WorkedExampleRequest
+) -> WorkedExampleResponse:
+    """Compute a transparent end-to-end numerical trace for a (query, verse) pair."""
+    result = quran_repo.get_verse_with_context(
+        db, payload.surah_number, payload.verse_number
+    )
+    if not result:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Ayat tidak ditemukan.",
+        )
+    surah, verse, _, _ = result
+
+    query_prep = _trace_preprocessing(payload.query)
+    if not query_prep.filtered_tokens:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Kueri tidak mengandung kata bermakna setelah preprocessing.",
+        )
+    verse_prep = _trace_preprocessing(verse.translation_id)
+
+    w_map = {
+        mid: float(payload.model_weights.get(mid, 1.0)) for mid in BASE_MODEL_IDS
+    }
+
+    def _raw_token_vec(
+        loaded: LoadedSemanticModel, model_id: str, token: str
+    ) -> np.ndarray | None:
+        idx = loaded.vocab_to_idx.get(token)
+        if idx is not None:
+            return loaded.feature_vectors[idx].astype(np.float32)
+        if model_id == "fasttext":
+            return semantic_registry.encode_single_token(model_id, token)
+        return None
+
+    model_traces: list[WorkedModelTrace] = []
+    for mid in BASE_MODEL_IDS:
+        loaded = semantic_registry.get_model(mid)
+        if loaded is None:
+            model_traces.append(
+                WorkedModelTrace(
+                    model_id=mid,  # type: ignore[arg-type]
+                    label=_SHORT_MODEL_LABELS[mid],
+                    source="unavailable",
+                    dimension=0,
+                    ready=False,
+                    query_tokens=[],
+                    verse_tokens=[],
+                    verse_valid_token_count=0,
+                    verse_oov_token_count=0,
+                    verse_mean_preview=[],
+                    verse_raw_magnitude=0.0,
+                )
+            )
+            continue
+
+        query_tok_items: list[WorkedTokenVector] = []
+        for tok in query_prep.filtered_tokens:
+            tv = _raw_token_vec(loaded, mid, tok)
+            if tv is None:
+                query_tok_items.append(
+                    WorkedTokenVector(token=tok, is_oov=True, values_preview=[])
+                )
+            else:
+                query_tok_items.append(
+                    WorkedTokenVector(
+                        token=tok,
+                        is_oov=False,
+                        values_preview=[round(float(x), 4) for x in tv[:5].tolist()],
+                    )
+                )
+
+        verse_tok_items: list[WorkedTokenVector] = []
+        valid_verse_vecs: list[np.ndarray] = []
+        oov_count = 0
+        for tok in verse_prep.filtered_tokens:
+            tv = _raw_token_vec(loaded, mid, tok)
+            if tv is None:
+                oov_count += 1
+                verse_tok_items.append(
+                    WorkedTokenVector(token=tok, is_oov=True, values_preview=[])
+                )
+            else:
+                valid_verse_vecs.append(tv)
+                verse_tok_items.append(
+                    WorkedTokenVector(
+                        token=tok,
+                        is_oov=False,
+                        values_preview=[round(float(x), 4) for x in tv[:5].tolist()],
+                    )
+                )
+
+        if valid_verse_vecs:
+            mean_vec = np.mean(np.vstack(valid_verse_vecs), axis=0).astype(np.float64)
+            verse_mean_preview = [round(float(x), 4) for x in mean_vec[:5].tolist()]
+            verse_raw_magnitude = round(float(np.linalg.norm(mean_vec)), 6)
+        else:
+            verse_mean_preview = []
+            verse_raw_magnitude = 0.0
+
+        q_vec, _, _ = semantic_registry.encode_tokens(mid, query_prep.filtered_tokens)
+        v_vec = semantic_registry.get_verse_vector_by_id(mid, verse.id)
+
+        q_summary = _to_vector_summary(q_vec) if q_vec is not None else None
+        v_summary = _to_vector_summary(v_vec) if v_vec is not None else None
+
+        dot_val: float | None = None
+        q_norm: float | None = None
+        v_norm: float | None = None
+        raw_cos: float | None = None
+        cos_sim: float | None = None
+        rank_in_corpus: int | None = None
+        sample_dims: list[WorkedDimRow] = []
+        top_contribs: list[TopDimContribution] = []
+
+        if q_vec is not None and v_vec is not None and q_vec.shape[0] == v_vec.shape[0]:
+            q64 = q_vec.astype(np.float64)
+            v64 = v_vec.astype(np.float64)
+            products = q64 * v64
+            dot_raw = float(products.sum())
+            qn_raw = float(np.linalg.norm(q64))
+            vn_raw = float(np.linalg.norm(v64))
+            raw_c = dot_raw / max(qn_raw * vn_raw, 1e-12)
+            clipped_c = float(np.clip(raw_c, 0.0, 1.0))
+
+            dot_val = round(dot_raw, 6)
+            q_norm = round(qn_raw, 6)
+            v_norm = round(vn_raw, 6)
+            raw_cos = round(raw_c, 6)
+            cos_sim = round(clipped_c, 4)
+
+            vids, scores = semantic_registry.score_with_vector(mid, q_vec)
+            matches = np.where(vids == verse.id)[0]
+            if matches.size > 0:
+                target_score = scores[int(matches[0])]
+                rank_in_corpus = int(np.sum(scores > target_score)) + 1
+
+            for idx in range(min(10, len(products))):
+                sample_dims.append(
+                    WorkedDimRow(
+                        dimension=idx + 1,
+                        query_val=round(float(q64[idx]), 5),
+                        verse_val=round(float(v64[idx]), 5),
+                        product=round(float(products[idx]), 6),
+                    )
+                )
+
+            top_idxs = np.argsort(np.abs(products))[::-1][:8]
+            for idx in top_idxs.tolist():
+                top_contribs.append(
+                    TopDimContribution(
+                        dimension=idx + 1,
+                        query_val=round(float(q64[idx]), 5),
+                        verse_val=round(float(v64[idx]), 5),
+                        product=round(float(products[idx]), 6),
+                    )
+                )
+
+        model_traces.append(
+            WorkedModelTrace(
+                model_id=mid,  # type: ignore[arg-type]
+                label=_SHORT_MODEL_LABELS[mid],
+                source=loaded.source,
+                dimension=loaded.dimension,
+                ready=True,
+                query_tokens=query_tok_items,
+                verse_tokens=verse_tok_items,
+                verse_valid_token_count=len(valid_verse_vecs),
+                verse_oov_token_count=oov_count,
+                verse_mean_preview=verse_mean_preview,
+                verse_raw_magnitude=verse_raw_magnitude,
+                query_vector=q_summary,
+                verse_vector=v_summary,
+                dot_product=dot_val,
+                query_norm=q_norm,
+                verse_norm=v_norm,
+                raw_cosine=raw_cos,
+                cosine_similarity=cos_sim,
+                rank_in_corpus=rank_in_corpus,
+                passes_threshold=(
+                    cos_sim is not None and cos_sim >= payload.threshold
+                ),
+                sample_dims=sample_dims,
+                top_contributions=top_contribs,
+            )
+        )
+
+    trace_by_id = {mt.model_id: mt for mt in model_traces}
+    strong_count = sum(
+        1
+        for mt in model_traces
+        if mt.cosine_similarity is not None and mt.cosine_similarity >= 0.25
+    )
+    voting_applied = False
+
+    if payload.aggregation_method == "rank_fusion":
+        max_rank = 90  # Matches default limit=30 * 3 in run_simulation
+        denom = max_rank * max(sum(w_map.values()), 1e-6)
+        terms: list[str] = []
+        sc_total = 0.0
+        for mid in BASE_MODEL_IDS:
+            mt = trace_by_id[mid]
+            if mt.rank_in_corpus is not None and mt.rank_in_corpus <= max_rank:
+                r0 = mt.rank_in_corpus - 1
+                contrib = w_map[mid] * (max_rank - r0)
+                sc_total += contrib
+                terms.append(f"{w_map[mid]:.1f}×({max_rank}-{r0})")
+            else:
+                terms.append(f"{w_map[mid]:.1f}×0")
+        final_score = round(min(sc_total / denom, 1.0), 4)
+        formula_label = "Score = Σ w_m · (max_rank - rank_m) / (max_rank · Σ w_m)"
+        formula_sub = (
+            f"({' + '.join(terms)}) / ({max_rank} × {sum(w_map.values()):.1f}) = {final_score:.4f}"
+        )
+    elif payload.aggregation_method == "concatenation":
+        non_oov_mids = [
+            mid for mid in BASE_MODEL_IDS if trace_by_id[mid].query_vector is not None
+        ]
+        weighted_mids = [mid for mid in non_oov_mids if w_map[mid] > 1e-12]
+        active_mids = weighted_mids if weighted_mids else non_oov_mids
+        active_weights = (
+            [w_map[mid] for mid in active_mids]
+            if weighted_mids
+            else [1.0] * len(active_mids)
+        )
+        if not active_mids:
+            final_score = 0.0
+            formula_label = "Score = (Σ w_m · s_m) / (||w_aktif|| · √k)"
+            formula_sub = "Tidak ada model aktif (semua token OOV) = 0.0000"
+        else:
+            w_norm = math.sqrt(sum(w * w for w in active_weights))
+            k_sqrt = math.sqrt(float(len(active_mids)))
+            norm_factor = max(w_norm * k_sqrt, 1e-6)
+            terms = []
+            num = 0.0
+            for mid, w in zip(active_mids, active_weights):
+                s_val = max(trace_by_id[mid].cosine_similarity or 0.0, 0.0)
+                num += w * s_val
+                terms.append(f"{w:.1f}×{s_val:.4f}")
+            final_score = round(min(num / norm_factor, 1.0), 4)
+            formula_label = "Score = (Σ w_m · s_m) / (||w_aktif|| · √k)"
+            formula_sub = (
+                f"({' + '.join(terms)}) / ({w_norm:.4f} × √{len(active_mids)}) = {final_score:.4f}"
+            )
+    else:  # score_fusion
+        active_pairs = [
+            (mid, trace_by_id[mid].cosine_similarity or 0.0, w_map[mid])
+            for mid in BASE_MODEL_IDS
+            if (trace_by_id[mid].cosine_similarity or 0.0) > 0.0
+        ]
+        if not active_pairs:
+            final_score = 0.0
+            formula_label = (
+                "Score = (Σ w_m · sim_m) / (Σ w_m) + voting_bonus (jika ≥ 2 model ≥ 0.25)"
+            )
+            formula_sub = "Tidak ada skor positif dari ketiga model = 0.0000"
+        else:
+            denom = sum(w for _, _, w in active_pairs)
+            if denom > 1e-6:
+                avg = sum(s * w for _, s, w in active_pairs) / denom
+                num_str = " + ".join(f"{w:.1f}×{s:.4f}" for _, s, w in active_pairs)
+                denom_str = f"{denom:.1f}"
+            else:
+                avg = sum(s for _, s, _ in active_pairs) / len(active_pairs)
+                num_str = " + ".join(f"{s:.4f}" for _, s, _ in active_pairs)
+                denom_str = f"{len(active_pairs)}"
+            voting_applied = strong_count >= 2
+            bonus = payload.voting_bonus if voting_applied else 0.0
+            final_score = round(min(avg + bonus, 1.0), 4)
+            formula_label = (
+                "Score = (Σ w_m · sim_m) / (Σ w_m) + voting_bonus (jika ≥ 2 model ≥ 0.25)"
+            )
+            formula_sub = (
+                f"({num_str}) / {denom_str} = {avg:.4f}"
+                + (
+                    f" + {payload.voting_bonus:.2f} (voting {strong_count} model) = {final_score:.4f}"
+                    if voting_applied
+                    else f" + 0.00 (voting < 2 model) = {final_score:.4f}"
+                )
+            )
+
+    aggregation = WorkedAggregationTrace(
+        method=payload.aggregation_method,
+        weights=w_map,
+        voting_bonus=payload.voting_bonus,
+        strong_model_count=strong_count,
+        voting_applied=voting_applied,
+        formula_label=formula_label,
+        formula_substituted=formula_sub,
+        final_score=final_score,
+        threshold=payload.threshold,
+        is_relevant=final_score >= payload.threshold,
+    )
+
+    return WorkedExampleResponse(
+        query=payload.query,
+        query_preprocessing=query_prep,
+        verse_id=verse.id,
+        ref=f"{verse.surah_number}:{verse.verse_number}",
+        surah_number=surah.surah_number,
+        surah_name_latin=surah.name_latin,
+        surah_name_arabic=surah.name_arabic,
+        verse_number=verse.verse_number,
+        arabic_text=verse.arabic_text,
+        translation_id=verse.translation_id,
+        verse_preprocessing=verse_prep,
+        models=model_traces,
+        aggregation=aggregation,
     )
 

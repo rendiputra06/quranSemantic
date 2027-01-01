@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  BookOpen,
   Brain,
   ChevronDown,
   ClipboardCheck,
@@ -70,10 +71,10 @@ const EVALUATION_ITEMS = [
 
 const PLAYGROUND_ITEMS = [
   {
-    href: "/playground",
-    label: "Pipeline Simulator",
-    description: "Simulasi Single & Multi-View interaktif + evaluasi P/R/F1",
-    icon: FlaskConical,
+    href: "/playground/learn",
+    label: "Simulasi Embedding",
+    description: "Panduan Word2Vec, FastText, GloVe & bedah hitung Cosine/MVSR",
+    icon: BookOpen,
   },
   {
     href: "/playground/indexing",

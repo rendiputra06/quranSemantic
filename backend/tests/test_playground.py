@@ -320,3 +320,45 @@ def test_playground_multiview_concat_and_heterogeneous_svd(
     monkeypatch.undo()
     sem_reg_mod.semantic_registry.reload()
 
+
+def test_playground_worked_example(pg_client: TestClient) -> None:
+    for agg in ("score_fusion", "rank_fusion", "concatenation"):
+        res = pg_client.post(
+            "/api/v1/playground/worked-example",
+            json={
+                "query": "sabar dan salat",
+                "surah_number": 2,
+                "verse_number": 153,
+                "aggregation_method": agg,
+                "model_weights": {"word2vec": 1.0, "fasttext": 1.0, "glove": 1.0},
+                "voting_bonus": 0.05,
+                "threshold": 0.35,
+            },
+        )
+        assert res.status_code == 200, res.text
+        data = res.json()["data"]
+        assert data["ref"] == "2:153"
+        assert len(data["models"]) == 3
+        for m in data["models"]:
+            assert m["ready"] is True
+            assert m["cosine_similarity"] is not None
+            assert m["dot_product"] is not None
+            assert len(m["sample_dims"]) >= 1
+        assert data["aggregation"]["method"] == agg
+        assert data["aggregation"]["formula_substituted"]
+        assert isinstance(data["aggregation"]["is_relevant"], bool)
+
+    # Nonexistent verse returns 404
+    res_404 = pg_client.post(
+        "/api/v1/playground/worked-example",
+        json={"query": "sabar", "surah_number": 1, "verse_number": 99},
+    )
+    assert res_404.status_code == 404
+
+    # Unknown extra field returns 422 (extra="forbid")
+    res_422 = pg_client.post(
+        "/api/v1/playground/worked-example",
+        json={"query": "sabar", "unexpected": True},
+    )
+    assert res_422.status_code == 422
+

@@ -136,10 +136,10 @@ export function EvaluationV3V4Client({ mode }: { mode: "v2" | "v3" }) {
   const [w2vWeight, setW2vWeight] = useState(1.0);
   const [ftWeight, setFtWeight] = useState(1.0);
   const [gloveWeight, setGloveWeight] = useState(1.0);
-  const [w2vTh, setW2vTh] = useState(0.35);
-  const [ftTh, setFtTh] = useState(0.35);
-  const [gloveTh, setGloveTh] = useState(0.55);
-  const [ensTh, setEnsTh] = useState(0.4);
+  const [w2vTh, setW2vTh] = useState(0.5);
+  const [ftTh, setFtTh] = useState(0.5);
+  const [gloveTh, setGloveTh] = useState(0.5);
+  const [ensTh, setEnsTh] = useState(0.5);
   const [votingBonus, setVotingBonus] = useState(0.05);
   const [useVotingFilter, setUseVotingFilter] = useState(false);
   const [resultLimit, setResultLimit] = useState(0);

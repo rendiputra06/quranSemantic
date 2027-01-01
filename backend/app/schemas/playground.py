@@ -331,3 +331,103 @@ class ModelInspectResponse(BaseModel):
     right: ModelInspectSide
     comparison: ModelComparisonSummary
 
+
+class WorkedExampleRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(..., min_length=1, max_length=200)
+    surah_number: int = Field(default=2, ge=1, le=114)
+    verse_number: int = Field(default=238, ge=1, le=286)
+    aggregation_method: MultiViewAggregation = "score_fusion"
+    model_weights: dict[str, float] = Field(default_factory=dict)
+    voting_bonus: float = Field(default=0.05, ge=0.0, le=0.3)
+    threshold: float = Field(default=0.50, ge=0.0, le=1.0)
+
+    @field_validator("query")
+    @classmethod
+    def strip_query(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Kueri tidak boleh kosong.")
+        return cleaned
+
+    @field_validator("model_weights")
+    @classmethod
+    def validate_model_weights(cls, value: dict[str, float]) -> dict[str, float]:
+        allowed = {"word2vec", "fasttext", "glove"}
+        cleaned: dict[str, float] = {}
+        for k, v in value.items():
+            if k not in allowed:
+                raise ValueError(f"Model bobot tidak valid: {k}")
+            if not (0.0 <= float(v) <= 5.0):
+                raise ValueError("Bobot model harus antara 0.0 dan 5.0.")
+            cleaned[k] = float(v)
+        return cleaned
+
+
+class WorkedTokenVector(BaseModel):
+    token: str
+    is_oov: bool
+    values_preview: list[float]
+
+
+class WorkedDimRow(BaseModel):
+    dimension: int
+    query_val: float
+    verse_val: float
+    product: float
+
+
+class WorkedModelTrace(BaseModel):
+    model_id: BaseModelType
+    label: str
+    source: str
+    dimension: int
+    ready: bool
+    query_tokens: list[WorkedTokenVector]
+    verse_tokens: list[WorkedTokenVector]
+    verse_valid_token_count: int
+    verse_oov_token_count: int
+    verse_mean_preview: list[float]
+    verse_raw_magnitude: float
+    query_vector: VectorSummary | None = None
+    verse_vector: VectorSummary | None = None
+    dot_product: float | None = None
+    query_norm: float | None = None
+    verse_norm: float | None = None
+    raw_cosine: float | None = None
+    cosine_similarity: float | None = None
+    rank_in_corpus: int | None = None
+    passes_threshold: bool = False
+    sample_dims: list[WorkedDimRow] = Field(default_factory=list)
+    top_contributions: list[TopDimContribution] = Field(default_factory=list)
+
+
+class WorkedAggregationTrace(BaseModel):
+    method: MultiViewAggregation
+    weights: dict[str, float]
+    voting_bonus: float
+    strong_model_count: int
+    voting_applied: bool
+    formula_label: str
+    formula_substituted: str
+    final_score: float
+    threshold: float
+    is_relevant: bool
+
+
+class WorkedExampleResponse(BaseModel):
+    query: str
+    query_preprocessing: PreprocessingTrace
+    verse_id: int
+    ref: str
+    surah_number: int
+    surah_name_latin: str
+    surah_name_arabic: str
+    verse_number: int
+    arabic_text: str
+    translation_id: str
+    verse_preprocessing: PreprocessingTrace
+    models: list[WorkedModelTrace]
+    aggregation: WorkedAggregationTrace
+

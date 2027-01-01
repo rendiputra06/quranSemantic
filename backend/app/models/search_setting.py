@@ -20,10 +20,10 @@ class SearchSetting(Base):
     default_semantic_model: Mapped[str] = mapped_column(
         String(32), nullable=False, default="word2vec"
     )
-    threshold_word2vec: Mapped[float] = mapped_column(Float, nullable=False, default=0.35)
-    threshold_fasttext: Mapped[float] = mapped_column(Float, nullable=False, default=0.35)
-    threshold_glove: Mapped[float] = mapped_column(Float, nullable=False, default=0.55)
-    threshold_multiview: Mapped[float] = mapped_column(Float, nullable=False, default=0.40)
+    threshold_word2vec: Mapped[float] = mapped_column(Float, nullable=False, default=0.5)
+    threshold_fasttext: Mapped[float] = mapped_column(Float, nullable=False, default=0.5)
+    threshold_glove: Mapped[float] = mapped_column(Float, nullable=False, default=0.5)
+    threshold_multiview: Mapped[float] = mapped_column(Float, nullable=False, default=0.5)
     use_adaptive_threshold: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False
     )

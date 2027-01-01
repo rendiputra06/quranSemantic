@@ -64,12 +64,16 @@ semantic-new/
 
 ### 1. Backend & Inisialisasi Pertama Kali
 
+Jalankan perintah berikut di dalam folder `backend/` (pastikan `.venv` dibuat di `backend/.venv`, bukan di root repo):
+
+**Linux / macOS:**
+
 ```bash
 cd backend
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 
-# 1) Jalankan migrasi skema database (0001 -> 0005)
+# 1) Jalankan migrasi skema database (0001 -> 0006)
 .venv/bin/alembic upgrade head
 
 # 2) Import 114 surah (6.236 ayat + Tafsir Kemenag)
@@ -88,12 +92,52 @@ python3 -m venv .venv
 .venv/bin/uvicorn app.main:app --reload --port 8000
 ```
 
+**Windows (PowerShell):**
+
+```powershell
+cd backend
+python -m venv .venv
+.venv\Scripts\pip.exe install -r requirements.txt
+
+# 1) Jalankan migrasi skema database (0001 -> 0006)
+.venv\Scripts\alembic.exe upgrade head
+
+# 2) Import 114 surah (6.236 ayat + Tafsir Kemenag)
+.venv\Scripts\python.exe scripts\seed_quran.py
+
+# 3) (Opsional) Seed 3 query evaluasi awal (sabar, shalat, zakat)
+.venv\Scripts\python.exe scripts\seed_evaluation.py
+
+# 4) Bangun ketiga model semantik zero-pickle (.npz + .meta.json) di data/vectors/
+.venv\Scripts\python.exe scripts\build_semantic_vectors.py --target all --source auto
+
+# 5) Buat akun admin pertama (minimal 10 karakter password)
+.venv\Scripts\python.exe scripts\seed_admin.py --username admin --email admin@quransemantic.local --password "AdminDev!2026#Semantic"
+
+# 6) Jalankan server backend
+.venv\Scripts\uvicorn.exe app.main:app --reload --port 8000
+```
+
 ### 2. Frontend (Next.js)
+
+Buka **terminal terpisah** agar backend (`port 8000`) dan frontend (`port 3000`) berjalan bersamaan:
+
+**Linux / macOS:**
 
 ```bash
 cd frontend
 npm install
 npm run dev
+```
+
+**Windows (PowerShell):**
+
+> **Tips PowerShell:** Jika `npm` gagal dengan error `AuthorizationManager check failed` (karena `npm.ps1` diblokir oleh Execution Policy Windows), gunakan `npm.cmd` atau jalankan di Command Prompt (`cmd`), atau aktifkan izin script lokal via `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+
+```powershell
+cd frontend
+npm.cmd install
+npm.cmd run dev
 ```
 
 Akses aplikasi di `http://localhost:3000`. API backend otomatis diproksi melalui `/api/v1/*` sehingga cookie tetap first-party (same-origin).

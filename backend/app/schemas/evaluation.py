@@ -209,9 +209,9 @@ class MultiViewConfigIn(BaseModel):
     w2v_weight: float = Field(default=1.0, ge=0.0, le=2.0)
     ft_weight: float = Field(default=1.0, ge=0.0, le=2.0)
     glove_weight: float = Field(default=1.0, ge=0.0, le=2.0)
-    w2v_threshold: float = Field(default=0.35, ge=0.05, le=0.95)
-    ft_threshold: float = Field(default=0.35, ge=0.05, le=0.95)
-    glove_threshold: float = Field(default=0.55, ge=0.05, le=0.95)
+    w2v_threshold: float = Field(default=0.50, ge=0.05, le=0.95)
+    ft_threshold: float = Field(default=0.50, ge=0.05, le=0.95)
+    glove_threshold: float = Field(default=0.50, ge=0.05, le=0.95)
     voting_bonus: float = Field(default=0.05, ge=0.0, le=0.5)
     use_voting_filter: bool = False
 

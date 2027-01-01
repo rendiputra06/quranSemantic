@@ -54,7 +54,7 @@ class SemanticSearchRequest(BaseModel):
 
     query: str = Field(..., min_length=1, max_length=200)
     model: SemanticModelType = "word2vec"
-    threshold: float | None = Field(default=0.35, ge=0.0, le=1.0)
+    threshold: float | None = Field(default=0.50, ge=0.0, le=1.0)
     surah_number: int | None = Field(default=None, ge=1, le=114)
     page: int = Field(default=1, ge=1)
     page_size: int = Field(default=20, ge=1, le=50)
@@ -103,7 +103,7 @@ class CombinationSearchRequest(BaseModel):
 
     query: str = Field(..., min_length=1, max_length=200)
     combo: ComboType = "w2v_ft"
-    threshold: float | None = Field(default=0.35, ge=0.0, le=1.0)
+    threshold: float | None = Field(default=0.50, ge=0.0, le=1.0)
     require_both: bool = True
     use_voting_filter: bool = True
     voting_bonus: float = Field(default=0.05, ge=0.0, le=0.3)

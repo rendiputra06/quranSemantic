@@ -54,7 +54,7 @@ export function SemanticSearchClient() {
 
   const [query, setQuery] = useState("");
   const [model, setModel] = useState<SemanticModelType>("word2vec");
-  const [threshold, setThreshold] = useState(0.35);
+  const [threshold, setThreshold] = useState(0.5);
   const [useAdaptive, setUseAdaptive] = useState(false);
   const [surahFilter, setSurahFilter] = useState("");
   const [pageSize, setPageSize] = useState(20);

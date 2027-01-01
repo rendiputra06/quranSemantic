@@ -554,10 +554,10 @@ export function MultiViewFusionLab() {
                     , {liveResult.duration_ms.toFixed(1)} ms
                   </span>
                   <Link
-                    href="/playground"
+                    href="/playground/learn"
                     className="inline-flex items-center gap-1 font-medium text-[var(--primary)] hover:underline"
                   >
-                    Buka Playground <ArrowRight className="h-3.5 w-3.5" />
+                    Buka Simulasi Embedding <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                 </div>
 

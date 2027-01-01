@@ -12,10 +12,10 @@ SINGLETON_ID = 1
 
 DEFAULT_SEARCH_SETTINGS: dict[str, Any] = {
     "default_semantic_model": "word2vec",
-    "threshold_word2vec": 0.35,
-    "threshold_fasttext": 0.35,
-    "threshold_glove": 0.55,
-    "threshold_multiview": 0.40,
+    "threshold_word2vec": 0.50,
+    "threshold_fasttext": 0.50,
+    "threshold_glove": 0.50,
+    "threshold_multiview": 0.50,
     "use_adaptive_threshold": False,
     "combo_default": "w2v_ft",
     "combo_weight_w2v": 1.0,

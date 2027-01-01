@@ -18,6 +18,8 @@ from app.schemas.playground import (
     PlaygroundSimulateResponse,
     VectorDetailResponse,
     VectorExplorerResponse,
+    WorkedExampleRequest,
+    WorkedExampleResponse,
 )
 from app.services import playground_service
 
@@ -74,16 +76,6 @@ def list_vectors(
     return ApiResponse(data=data)
 
 
-@router.post("/inspect", response_model=ApiResponse[ModelInspectResponse])
-def inspect_models(
-    payload: ModelInspectRequest,
-    db: Session = Depends(get_db),
-) -> ApiResponse[ModelInspectResponse]:
-    return ApiResponse(
-        data=playground_service.inspect_model_comparison(db, payload),
-        message="Inspeksi perbandingan model selesai.",
-    )
-
 
 @router.get(
     "/vectors/{surah_number}/{verse_number}",
@@ -115,4 +107,13 @@ def inspect_models(
         data=playground_service.inspect_model_comparison(db, payload),
         message="Inspeksi perbandingan model selesai.",
     )
+
+
+@router.post("/worked-example", response_model=ApiResponse[WorkedExampleResponse])
+def worked_example(
+    payload: WorkedExampleRequest,
+    db: Session = Depends(get_db),
+) -> ApiResponse[WorkedExampleResponse]:
+    return ApiResponse(data=playground_service.run_worked_example(db, payload))
+
 

@@ -5,7 +5,6 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 const TABS = [
-  { href: "/playground", label: "Pipeline Simulator", exact: true },
   { href: "/playground/indexing", label: "Lab Pengindeksan", exact: false },
   { href: "/playground/vector-explorer", label: "Vector Explorer", exact: false },
   { href: "/playground/model-inspector", label: "Model Inspector", exact: false },
@@ -17,6 +16,14 @@ export default function PlaygroundLayout({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  if (pathname.startsWith("/playground/learn")) {
+    return (
+      <div className="mx-auto max-w-6xl px-4 pt-6 pb-12 sm:px-6">
+        {children}
+      </div>
+    );
+  }
+
   const activeTab =
     TABS.find((t) =>
       t.exact ? pathname === t.href : pathname.startsWith(t.href)

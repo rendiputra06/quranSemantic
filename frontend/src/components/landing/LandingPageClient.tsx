@@ -30,12 +30,12 @@ const TOOLS = [
       "Bandingkan vektor kata, heatmap SVG, dan irisan Jaccard dua model berdampingan.",
   },
   {
-    href: "/playground",
+    href: "/playground/learn",
     secondaryHref: "/playground/vector-explorer",
     secondaryLabel: "Vector Explorer",
-    title: "Pipeline Simulator & Vector Explorer",
+    title: "Simulasi Embedding & Vector Explorer",
     description:
-      "Telusuri token, proyeksi PCA 2D, pengindeksan surah, dan dot product tiap ayat.",
+      "Simulasi 7 tahap Word Embedding, MVSR, pengindeksan surah, dan dot product tiap ayat.",
   },
   {
     href: "/evaluation",
@@ -135,10 +135,10 @@ export function LandingPageClient() {
               Model Inspector
             </Link>
             <Link
-              href="/playground"
+              href="/playground/learn"
               className="text-sm font-medium text-[var(--text)] underline-offset-4 hover:text-[var(--primary)] hover:underline"
             >
-              Playground
+              Simulasi Embedding
             </Link>
             <Link
               href="/evaluation"

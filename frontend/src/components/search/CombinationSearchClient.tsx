@@ -82,7 +82,7 @@ export function CombinationSearchClient() {
   const [surahs, setSurahs] = useState<SurahSummary[]>([]);
   const [query, setQuery] = useState("");
   const [combo, setCombo] = useState<ComboType>("w2v_ft");
-  const [threshold, setThreshold] = useState(0.35);
+  const [threshold, setThreshold] = useState(0.5);
   const [useAdaptive, setUseAdaptive] = useState(false);
   const [surahFilter, setSurahFilter] = useState("");
   const [pageSize, setPageSize] = useState(20);
